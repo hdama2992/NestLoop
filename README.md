@@ -91,9 +91,14 @@ rollout still requires the backend to be connected to the intended GitHub branch
 npm run build
 npm run lint
 npm test
+npm run test:rules
 NESTLOOP_E2E_BASE_URL=http://localhost:4173 npm run test:e2e
 npm run test:maestro
 ```
+
+The rules suite starts isolated Firestore and Storage emulators and verifies
+public listing reads, owner-only draft reads, server-only listing writes and
+media ownership, content-type and size limits.
 
 The Maestro suite runs seeker search, poster validation and returning-poster
 restoration at 320×568, 375×667, 390×844, 430×932, 768×1024 and 1440×900.
