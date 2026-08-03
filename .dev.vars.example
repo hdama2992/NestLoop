@@ -1,0 +1,12 @@
+OPENAI_API_KEY=replace-with-your-openai-api-key
+OPENAI_MODEL=gpt-5.6-terra
+
+# Optional: enables provider-routed commute times instead of area estimates.
+MAPBOX_ACCESS_TOKEN=replace-with-your-mapbox-token
+
+# Production Firebase App Hosting configuration. Local development uses the
+# Firebase Emulator Suite and does not require a service-account key.
+FIREBASE_PROJECT_ID=nestloop-v1-hdama
+FIREBASE_STORAGE_BUCKET=nestloop-v1-hdama.firebasestorage.app
+FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"..."}
+CRON_SECRET=replace-with-a-long-random-secret

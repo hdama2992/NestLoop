@@ -1,12 +1,98 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  Buildings,
+  CalendarBlank,
+  Camera,
+  CaretDown,
+  CaretRight,
+  ChatCircleDots,
+  Check,
+  CheckCircle,
+  Clock,
+  Copy,
+  DotsThree,
+  Envelope,
+  Flag,
+  Heart,
+  House,
+  ImageSquare,
+  ListChecks,
+  Lock,
+  MagnifyingGlass,
+  MapPin,
+  Microphone,
+  PaperPlaneTilt,
+  PencilSimple,
+  Phone,
+  Plus,
+  ShieldCheck,
+  Sparkle,
+  SpinnerGap,
+  User,
+  Users,
+  Wallet,
+  Warning,
+  X,
+} from "@phosphor-icons/react";
+import Image from "next/image";
+import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  EvidencePhoto,
+  EvidenceReview,
+  SearchInterpretation,
+  TimeBand,
+  TravelMode,
+} from "@/lib/nestloop-ai";
 
-type View = "discover" | "post" | "inbox" | "dashboard" | "admin";
+type Screen =
+  | "welcome"
+  | "search"
+  | "parsing"
+  | "results"
+  | "listing"
+  | "interest"
+  | "auth"
+  | "profile-setup"
+  | "inbox"
+  | "chat"
+  | "post"
+  | "post-basics"
+  | "draft"
+  | "live"
+  | "dashboard"
+  | "interest-detail"
+  | "saved"
+  | "profile"
+  | "report"
+  | "admin";
 
-type Listing = {
-  id: number;
+type Tab = "search" | "saved" | "inbox" | "profile";
+type Journey = "seeker" | "poster" | "operations";
+
+type ListingDraft = {
+  id: string;
+  draft: {
+    title: string;
+    locality: string;
+    roomRentPaise: number;
+    effectiveMonthlyPaise: number;
+    moveIn: string;
+    privateBath: boolean;
+    privateBalcony: boolean;
+    furnished?: boolean;
+    photos?: string[];
+    evidenceReview?: EvidenceReview;
+  };
+};
+
+type ListingData = {
+  id: string;
   area: string;
+  locality: string;
   title: string;
   rent: number;
   effective: number;
@@ -17,920 +103,3465 @@ type Listing = {
   balcony: string;
   household: string;
   commute: string;
+  distanceKm: number;
+  commuteMinutes: number;
   confirmed: string;
   fit: number;
   scene: string;
   tags: string[];
+  rules: string[];
   description: string;
+  furnished: boolean;
+  privateBath: boolean;
+  privateBalcony: boolean;
+  status: string;
+  views: number;
+  ownerId?: string;
+  photos?: string[];
+  videoUrl?: string;
+  sourceText?: string;
+  evidenceReview?: EvidenceReview;
 };
 
-const listings: Listing[] = [
-  {
-    id: 1,
-    area: "Bellandur · Green Glen Layout",
-    title: "Sunlit room with a private balcony",
-    rent: 18500,
-    effective: 21340,
-    deposit: "₹55,000",
-    moveIn: "3 Aug",
-    room: "Private, fully furnished",
-    bath: "Attached bathroom",
-    balcony: "Private balcony",
-    household: "2 product designers · quiet weekdays",
-    commute: "12 min to Ecoworld",
-    confirmed: "Confirmed today",
-    fit: 94,
-    scene: "scene-sage",
-    tags: ["Women only", "Non-smoking", "Cook + maid"],
-    description:
-      "A calm, bright room in a lived-in 3BHK. The current household keeps weekdays quiet, shares a cook and maid, and likes occasional weekend dinners.",
-  },
-  {
-    id: 2,
-    area: "Panathur · Kadubeesanahalli",
-    title: "Work-friendly room near ORR",
-    rent: 16000,
-    effective: 19420,
-    deposit: "₹48,000",
-    moveIn: "10 Aug",
-    room: "Private, semi-furnished",
-    bath: "Shared with one",
-    balcony: "Common balcony",
-    household: "3 engineers · mixed work mode",
-    commute: "9 min to Ecoworld",
-    confirmed: "Confirmed yesterday",
-    fit: 88,
-    scene: "scene-clay",
-    tags: ["Any gender", "Pet friendly", "Power backup"],
-    description:
-      "A practical room with a desk and wardrobe in a friendly, low-key household. Everyone works in tech and coordinates chores through a weekly rota.",
-  },
-  {
-    id: 3,
-    area: "HSR Layout · Sector 2",
-    title: "Large room in a social 3BHK",
-    rent: 20500,
-    effective: 22980,
-    deposit: "₹60,000",
-    moveIn: "1 Sep",
-    room: "Private, fully furnished",
-    bath: "Attached bathroom",
-    balcony: "No private balcony",
-    household: "2 consultants · social weekends",
-    commute: "24 min to Ecoworld",
-    confirmed: "Confirmed 2 days ago",
-    fit: 81,
-    scene: "scene-gold",
-    tags: ["Men only", "Guests okay", "Gym in society"],
-    description:
-      "The largest room in a spacious HSR flat. Best suited to someone who enjoys a social household while keeping work hours predictable.",
-  },
-  {
-    id: 4,
-    area: "Marathahalli · Yemalur",
-    title: "Quiet ensuite room by the lake",
-    rent: 19000,
-    effective: 21850,
-    deposit: "₹50,000",
-    moveIn: "Immediately",
-    room: "Private, semi-furnished",
-    bath: "Attached bathroom",
-    balcony: "Shared-access balcony",
-    household: "2 analysts · early schedules",
-    commute: "18 min to Ecoworld",
-    confirmed: "Confirmed today",
-    fit: 78,
-    scene: "scene-blue",
-    tags: ["Women only", "Vegetarian home", "Lake view"],
-    description:
-      "An airy room in a peaceful household with early work schedules. The apartment faces a lake and has a shared balcony off the living room.",
-  },
-];
+type CommuteResult = {
+  anchorLabel: string;
+  listingLabel: string;
+  distanceKm: number;
+  durationMinutes: number;
+  mode: TravelMode;
+  timeBand: TimeBand;
+  provider: "mapbox" | "estimated";
+  privacy: "approximate";
+  note: string;
+};
 
-const initialMessages = [
-  {
-    mine: false,
-    text: "Hey Ananya — your profile looks like a strong fit. Would you like to visit this Saturday?",
-    time: "10:14",
-  },
-  {
-    mine: true,
-    text: "Yes, 11:30 works for me. Is the monthly total inclusive of the cook and maid?",
-    time: "10:19",
-  },
-  {
-    mine: false,
-    text: "Yes — ₹21,340 includes both. Electricity is separate and usually ₹700–900.",
-    time: "10:23",
-  },
-];
+type ServerSearchMatch = {
+  listingId: string;
+  fit: number;
+  passes: boolean;
+  commute?: CommuteResult;
+  explanation: string;
+};
 
-const rupees = (value: number) =>
-  new Intl.NumberFormat("en-IN", {
+type PilotProfile = {
+  id: string;
+  display_name: string;
+  role: "seeker" | "poster" | "admin";
+  workplace?: string | null;
+  budget_paise?: number | null;
+  move_in?: string | null;
+  bio?: string | null;
+  preferences_json?: string | null;
+};
+
+type PilotInterest = {
+  id: string;
+  listing_id: string;
+  seeker_id: string;
+  message: string;
+  move_in: string;
+  workplace: string;
+  budget_paise: number;
+  status: string;
+  listing_title?: string;
+  listing_area?: string;
+  seeker_name?: string;
+};
+
+type PilotMessage = {
+  id: string;
+  interest_id: string;
+  sender_id: string;
+  sender_name?: string;
+  body: string;
+  created_at: number;
+};
+
+type PilotVisit = {
+  id: string;
+  interest_id: string;
+  proposed_by: string;
+  starts_at: number;
+  status: string;
+};
+
+type PilotReport = {
+  id: string;
+  reporter_id: string;
+  subject_type: string;
+  subject_id: string;
+  category: string;
+  description?: string;
+  priority: string;
+  status: string;
+  created_at: number;
+};
+
+type PilotSettings = {
+  preferences: string[];
+  alerts: {
+    messages: boolean;
+    visits: boolean;
+    listingFreshness: boolean;
+  };
+  privacy: {
+    profileDiscoverable: boolean;
+    preciseWorkplace: boolean;
+  };
+};
+
+type PilotNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  read_at?: number | null;
+  created_at: number;
+  target_id?: string | null;
+};
+
+type ActivityData = {
+  messages: PilotMessage[];
+  notifications: PilotNotification[];
+  unreadCount: number;
+  serverTime: number;
+};
+
+type MoveInExtra = {
+  id: string;
+  listing_id: string;
+  seller_id: string;
+  title: string;
+  description: string;
+  condition: "new" | "like_new" | "good" | "fair";
+  price_paise: number;
+  photo_url?: string | null;
+  status: "available" | "reserved" | "sold" | "withdrawn";
+  reserved_by?: string | null;
+  listing_title?: string;
+  seller_name?: string;
+};
+
+type BootstrapData = {
+  profile: PilotProfile;
+  listings: ListingData[];
+  ownedListings: ListingData[];
+  saved: string[];
+  interests: PilotInterest[];
+  messages: PilotMessage[];
+  visits: PilotVisit[];
+  reports: PilotReport[];
+  drafts: Array<ListingDraft & { status?: string }>;
+  settings: PilotSettings;
+  savedSearches: Array<{ id: string; query: string; filters_json: string }>;
+  notifications: PilotNotification[];
+  extras: MoveInExtra[];
+  dashboard: {
+    views: number;
+    interests: number;
+    visits: number;
+  };
+};
+
+type ListingBasics = {
+  locality: string;
+  roomType: string;
+  availableFrom: string;
+  posterRelationship: string;
+};
+
+const searchPrompt = "";
+
+function cx(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(" ");
+}
+
+async function apiAction<T>(payload: Record<string, unknown>): Promise<T> {
+  const response = await fetch("/api/v1", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const result = (await response.json()) as T & { error?: string };
+  if (!response.ok) {
+    throw new Error(result.error ?? "NestLoop could not complete that action.");
+  }
+  return result;
+}
+
+async function apiBootstrap(actorId: string): Promise<BootstrapData> {
+  const response = await fetch(`/api/v1?actor=${encodeURIComponent(actorId)}`, {
+    cache: "no-store",
+  });
+  const result = (await response.json()) as BootstrapData & { error?: string };
+  if (!response.ok) {
+    throw new Error(result.error ?? "NestLoop data could not be loaded.");
+  }
+  return result;
+}
+
+async function apiActivity(actorId: string, since: number): Promise<ActivityData> {
+  const response = await fetch(
+    `/api/v1?actor=${encodeURIComponent(actorId)}&since=${encodeURIComponent(since)}`,
+    { cache: "no-store" },
+  );
+  const result = (await response.json()) as ActivityData & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? "NestLoop activity could not be loaded.");
+  return result;
+}
+
+function money(value: number) {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(value);
+}
 
-async function persistPilotAction(payload: Record<string, unknown>) {
-  try {
-    await fetch("/api/pilot", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    // Pilot telemetry must never block the core experience.
+function hasCompleteProfile(profile?: PilotProfile) {
+  return Boolean(
+    profile?.display_name?.trim() &&
+      profile.workplace?.trim() &&
+      profile.move_in?.trim() &&
+      profile.budget_paise &&
+      profile.bio?.trim(),
+  );
+}
+
+function listingImage(listing: ListingData, index = 0) {
+  if (listing.photos?.[0]) return listing.photos[0];
+  if (listing.sourceText?.trim()) return null;
+  return index % 2 === 0
+    ? "/assets/nestloop-room-sunlit.png"
+    : "/assets/nestloop-room-quiet.png";
+}
+
+function ListingVisual({
+  listing,
+  index = 0,
+  width,
+  height,
+  alt,
+}: {
+  listing: ListingData;
+  index?: number;
+  width: number;
+  height: number;
+  alt?: string;
+}) {
+  const src = listingImage(listing, index);
+  return src ? (
+    <Image
+      src={src}
+      alt={alt ?? listing.title}
+      width={width}
+      height={height}
+      unoptimized
+    />
+  ) : (
+    <div className="listing-photo-placeholder" role="img" aria-label="Photos not added yet">
+      <ImageSquare size={26} weight="duotone" />
+      <span>Photos not added yet</span>
+    </div>
+  );
+}
+
+function commuteSummary(listing: ListingData, commute?: CommuteResult) {
+  const distanceKm = commute?.distanceKm ?? listing.distanceKm;
+  const minutes = commute?.durationMinutes ?? listing.commuteMinutes;
+  const anchor = commute?.anchorLabel ?? "Ecoworld";
+  return `Approx. ${distanceKm.toFixed(1)} km from ${anchor} · ~${minutes} min`;
+}
+
+function Brand({ dark = false }: { dark?: boolean }) {
+  return (
+    <div className={cx("brand-lockup", dark && "brand-lockup-dark")}>
+      <span className="brand-seal">n</span>
+      <strong>NestLoop</strong>
+    </div>
+  );
+}
+
+function Avatar({
+  person = "ananya",
+  size = "small",
+}: {
+  person?: "ananya" | "rahul";
+  size?: "small" | "medium" | "large";
+}) {
+  return (
+    <Image
+      className={cx("avatar-photo", `avatar-${size}`)}
+      src={
+        person === "ananya"
+          ? "/assets/ananya-rao.png"
+          : "/assets/rahul-mehta.png"
+      }
+      alt={person === "ananya" ? "Ananya Rao" : "Rahul Mehta"}
+      width={72}
+      height={72}
+      unoptimized
+    />
+  );
+}
+
+function ScreenHeader({
+  title,
+  onBack,
+  dark = false,
+  action,
+}: {
+  title?: string;
+  onBack?: () => void;
+  dark?: boolean;
+  action?: ReactNode | false;
+}) {
+  return (
+    <header className={cx("screen-header", dark && "screen-header-dark")}>
+      <div className="header-side">
+        {onBack ? (
+          <button className="icon-button" onClick={onBack} aria-label="Go back">
+            <ArrowLeft size={20} weight="bold" />
+          </button>
+        ) : (
+          <Brand dark={dark} />
+        )}
+      </div>
+      {title && <strong className="screen-title">{title}</strong>}
+      <div className="header-side header-side-right">
+        {action === false ? null : action ?? <Avatar />}
+      </div>
+    </header>
+  );
+}
+
+function BottomNav({
+  active,
+  navigate,
+}: {
+  active: Tab;
+  navigate: (screen: Screen) => void;
+}) {
+  const items: Array<{
+    tab: Tab;
+    label: string;
+    screen: Screen;
+    icon: typeof MagnifyingGlass;
+  }> = [
+    { tab: "search", label: "Explore", screen: "results", icon: MagnifyingGlass },
+    { tab: "saved", label: "Saved", screen: "saved", icon: Heart },
+    { tab: "inbox", label: "Inbox", screen: "inbox", icon: ChatCircleDots },
+    { tab: "profile", label: "Profile", screen: "profile", icon: User },
+  ];
+  return (
+    <nav className="bottom-nav" aria-label="Primary mobile navigation">
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            className={cx("bottom-nav-item", active === item.tab && "active")}
+            key={item.tab}
+            onClick={() => navigate(item.screen)}
+          >
+            <Icon size={21} weight={active === item.tab ? "fill" : "regular"} />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Button({
+  children,
+  onClick,
+  variant = "primary",
+  icon,
+  type = "button",
+  disabled = false,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  variant?: "primary" | "secondary" | "ghost" | "coral" | "dark";
+  icon?: ReactNode;
+  type?: "button" | "submit";
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      className={cx("button", `button-${variant}`)}
+      onClick={onClick}
+      type={type}
+      disabled={disabled}
+    >
+      {icon}
+      <span>{children}</span>
+      {variant === "primary" && <ArrowRight size={17} weight="bold" />}
+    </button>
+  );
+}
+
+function Chip({
+  children,
+  selected = false,
+  onClick,
+}: {
+  children: ReactNode;
+  selected?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      className={cx("chip", selected && "chip-selected")}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Notice({
+  icon,
+  title,
+  body,
+  tone = "moss",
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  tone?: "moss" | "coral" | "ivory";
+}) {
+  return (
+    <div className={cx("notice", `notice-${tone}`)}>
+      <span className="notice-icon">{icon}</span>
+      <div>
+        <strong>{title}</strong>
+        <p>{body}</p>
+      </div>
+    </div>
+  );
+}
+
+function WelcomeScreen({
+  startJourney,
+}: {
+  startJourney: (journey: Journey, initialScreen?: Screen) => void;
+}) {
+  return (
+    <div className="screen botanical-screen welcome-screen">
+      <div className="welcome-top">
+        <Brand />
+        <div className="welcome-copy">
+          <h1>Make your next move feel more certain.</h1>
+          <p>
+            Find a room inside a real household, or fill a room in the home you
+            already share.
+          </p>
+        </div>
+      </div>
+      <div className="welcome-actions">
+        <span className="section-kicker">What would you like to do?</span>
+        <button className="job-card job-card-light" onClick={() => startJourney("seeker")}>
+          <span className="job-icon">
+            <MagnifyingGlass size={27} weight="duotone" />
+          </span>
+          <span>
+            <strong>Find a room</strong>
+            <small>Describe the room, commute and household that suit you.</small>
+          </span>
+          <ArrowRight size={20} />
+        </button>
+        <button className="job-card" onClick={() => startJourney("poster")}>
+          <span className="job-icon">
+            <House size={27} weight="duotone" />
+          </span>
+          <span>
+            <strong>Post a room</strong>
+            <small>Post a vacancy from your existing social post.</small>
+          </span>
+          <ArrowRight size={20} />
+        </button>
+        <button className="text-link" onClick={() => startJourney("seeker", "auth")}>
+          I already have an account
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SearchScreen({
+  go,
+  prompt,
+  setPrompt,
+  onParse,
+}: {
+  go: (screen: Screen) => void;
+  prompt: string;
+  setPrompt: (value: string) => void;
+  onParse: () => Promise<void>;
+}) {
+  const [listening, setListening] = useState(false);
+  const [speechMessage, setSpeechMessage] = useState("");
+
+  function startListening() {
+    type SpeechEvent = {
+      results: ArrayLike<{
+        0: { transcript: string };
+        isFinal: boolean;
+      }>;
+    };
+    type SpeechRecognizer = {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      onresult: ((event: SpeechEvent) => void) | null;
+      onend: (() => void) | null;
+      onerror: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    type SpeechConstructor = new () => SpeechRecognizer;
+    const speechWindow = window as Window & {
+      SpeechRecognition?: SpeechConstructor;
+      webkitSpeechRecognition?: SpeechConstructor;
+    };
+    const Constructor =
+      speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Constructor) {
+      setSpeechMessage(
+        "Voice input is not supported by this browser. You can still type your search.",
+      );
+      return;
+    }
+    const recognition = new Constructor();
+    recognition.lang = "en-IN";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    const startingText = prompt.trim();
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      setPrompt([startingText, transcript].filter(Boolean).join(" "));
+    };
+    recognition.onend = () => setListening(false);
+    recognition.onerror = () => {
+      setListening(false);
+      setSpeechMessage("Voice input stopped. Please try again or continue typing.");
+    };
+    setSpeechMessage("");
+    setListening(true);
+    recognition.start();
   }
+
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader onBack={() => go("welcome")} dark action={false} />
+      <main className="prompt-page">
+        <div className="sparkle-orb">
+          <Sparkle size={30} weight="fill" />
+        </div>
+        <h1>Tell NestLoop what you’re looking for</h1>
+        <p>Write it naturally. You can edit everything we understand.</p>
+        <label className="prompt-card">
+          <textarea
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            aria-label="Describe the room you are looking for"
+            placeholder="For example: I need a furnished private room under ₹22,000 near Ecoworld, preferably with good sunlight."
+          />
+          <button
+            type="button"
+            className={cx("voice-button", listening && "voice-button-listening")}
+            onClick={startListening}
+            aria-label={listening ? "Listening for room requirements" : "Describe requirements by voice"}
+          >
+            <Microphone size={20} weight={listening ? "fill" : "duotone"} />
+          </button>
+        </label>
+        {speechMessage && <p className="speech-message">{speechMessage}</p>}
+        <Button
+          onClick={() => void onParse()}
+          icon={<Sparkle size={18} weight="fill" />}
+          disabled={prompt.trim().length < 12}
+        >
+          Understand my search
+        </Button>
+      </main>
+    </div>
+  );
+}
+
+function ParsingScreen({
+  go,
+  prompt,
+}: {
+  go: (screen: Screen) => void;
+  prompt: string;
+}) {
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    const timers = [550, 1100, 1650, 2200].map((time, index) =>
+      window.setTimeout(() => setDone(index + 1), time),
+    );
+    const finish = window.setTimeout(() => go("results"), 2800);
+    return () => {
+      timers.forEach(window.clearTimeout);
+      window.clearTimeout(finish);
+    };
+  }, [go]);
+  const steps = [
+    ["Reading your room needs", ListChecks],
+    ["Checking total monthly cost", Wallet],
+    ["Matching commute and household rhythm", MapPin],
+    ["Confirming recent availability", ShieldCheck],
+  ] as const;
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="loading-page">
+        <span className="section-kicker">AI search</span>
+        <h1>
+          Understanding
+          <br />
+          your search
+        </h1>
+        <div className="compact-query">
+          <MagnifyingGlass size={17} />
+          <span>{prompt}</span>
+        </div>
+        <div className="loading-steps">
+          {steps.map(([label, Icon], index) => (
+            <div
+              className={cx("loading-step", done > index && "loading-step-done")}
+              key={label}
+            >
+              <Icon size={18} />
+              <span>{label}</span>
+              {done > index ? (
+                <CheckCircle size={19} weight="fill" />
+              ) : (
+                <SpinnerGap className="spin" size={19} />
+              )}
+            </div>
+          ))}
+        </div>
+        <p className="loading-footnote">This usually takes a moment.</p>
+      </main>
+      <BottomNav active="search" navigate={go} />
+    </div>
+  );
+}
+
+function ResultsScreen({
+  go,
+  listings,
+  savedIds,
+  toggleSaved,
+  openListing,
+  saveSearch,
+  interpretation,
+}: {
+  go: (screen: Screen) => void;
+  listings: ListingData[];
+  savedIds: string[];
+  toggleSaved: (listingId: string) => void;
+  openListing: (listingId: string, commute?: CommuteResult, fit?: number) => void;
+  saveSearch: (criteria?: {
+    mustHaves: string[];
+    preferences: string[];
+    commuteAnchor?: string;
+    travelMode?: TravelMode;
+    timeBand?: TimeBand;
+  }) => Promise<void>;
+  interpretation: SearchInterpretation | null;
+}) {
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [mustHaves, setMustHaves] = useState(
+    interpretation?.mustHaves ?? [],
+  );
+  const [preferences, setPreferences] = useState(
+    interpretation?.preferences ?? [],
+  );
+  const [enabledFilters, setEnabledFilters] = useState(
+    () => new Set(interpretation?.mustHaves ?? []),
+  );
+  const [commuteAnchor, setCommuteAnchor] = useState(
+    interpretation?.commuteAnchor?.label ?? "",
+  );
+  const [selectedTravelMode, setSelectedTravelMode] = useState<TravelMode>(
+    interpretation?.travelMode ?? "driving",
+  );
+  const [selectedTimeBand, setSelectedTimeBand] = useState<TimeBand>(
+    interpretation?.timeBand ?? "now",
+  );
+  const [searchSnapshot, setSearchSnapshot] = useState<{
+    key: string;
+    results: ServerSearchMatch[];
+  }>({ key: "", results: [] });
+  const [criterionEditor, setCriterionEditor] = useState<{
+    original?: string;
+    sourceGroup: "must" | "preference";
+    targetGroup: "must" | "preference";
+    value: string;
+  } | null>(null);
+
+  const candidateListings = useMemo(
+    () => listings,
+    [listings],
+  );
+
+  const anchorLabel = commuteAnchor.trim();
+  const travelMode = selectedTravelMode;
+  const timeBand = selectedTimeBand;
+  const candidateIds = candidateListings.map((listing) => listing.id).join(",");
+  const activeMustHaves = useMemo(() => [...enabledFilters], [enabledFilters]);
+  const searchRequestKey = `${candidateIds}|${activeMustHaves.join("|")}|${preferences.join("|")}|${anchorLabel}|${travelMode}|${timeBand}|${interpretation?.budgetRupees ?? ""}`;
+  const commuteLoading =
+    Boolean(candidateListings.length) && searchSnapshot.key !== searchRequestKey;
+
+  useEffect(() => {
+    let active = true;
+    if (!candidateListings.length) {
+      return;
+    }
+    void apiAction<{ results: ServerSearchMatch[] }>({
+      action: "search.results",
+      actorId: "demo-seeker",
+      mustHaves: activeMustHaves,
+      preferences,
+      maxBudgetPaise: interpretation?.budgetRupees
+        ? interpretation.budgetRupees * 100
+        : undefined,
+      commuteAnchor: anchorLabel || undefined,
+      travelMode,
+      timeBand,
+      limit: 50,
+    }).then((result) => {
+      if (active) setSearchSnapshot({ key: searchRequestKey, results: result.results });
+    }).catch(() => {
+      if (active) setSearchSnapshot({ key: searchRequestKey, results: [] });
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    anchorLabel,
+    candidateIds,
+    candidateListings,
+    searchRequestKey,
+    timeBand,
+    travelMode,
+    activeMustHaves,
+    preferences,
+    interpretation?.budgetRupees,
+  ]);
+
+  function toggleMustHave(item: string) {
+    const next = new Set(enabledFilters);
+    if (next.has(item)) next.delete(item);
+    else next.add(item);
+    setEnabledFilters(next);
+  }
+
+  const listingById = new Map(candidateListings.map((listing) => [listing.id, listing]));
+  const visibleListings =
+    searchSnapshot.key === searchRequestKey
+      ? searchSnapshot.results.flatMap((match) => {
+          const listing = listingById.get(match.listingId);
+          if (!listing) return [];
+          return [{
+            listing: {
+              ...listing,
+              fit: match.fit,
+              distanceKm: match.commute?.distanceKm ?? 0,
+              commuteMinutes: match.commute?.durationMinutes ?? 0,
+            },
+            commute: match.commute,
+            explanation: match.explanation,
+          }];
+        })
+      : [];
+
+  function openCriterionEditor(
+    sourceGroup: "must" | "preference",
+    original?: string,
+  ) {
+    setCriterionEditor({
+      original,
+      sourceGroup,
+      targetGroup: sourceGroup,
+      value: original ?? "",
+    });
+  }
+
+  function removeCriterion() {
+    if (!criterionEditor?.original) {
+      setCriterionEditor(null);
+      return;
+    }
+    setMustHaves((current) =>
+      current.filter((item) => item !== criterionEditor.original),
+    );
+    setPreferences((current) =>
+      current.filter((item) => item !== criterionEditor.original),
+    );
+    setEnabledFilters((current) => {
+      const next = new Set(current);
+      next.delete(criterionEditor.original!);
+      return next;
+    });
+    setCriterionEditor(null);
+  }
+
+  function saveCriterion() {
+    if (!criterionEditor) return;
+    const nextValue = criterionEditor.value.trim();
+    if (!nextValue) return;
+    const original = criterionEditor.original;
+    setMustHaves((current) => {
+      const withoutOriginal = original
+        ? current.filter((item) => item !== original)
+        : current;
+      return criterionEditor.targetGroup === "must" &&
+        !withoutOriginal.includes(nextValue)
+        ? [...withoutOriginal, nextValue]
+        : withoutOriginal;
+    });
+    setPreferences((current) => {
+      const withoutOriginal = original
+        ? current.filter((item) => item !== original)
+        : current;
+      return criterionEditor.targetGroup === "preference" &&
+        !withoutOriginal.includes(nextValue)
+        ? [...withoutOriginal, nextValue]
+        : withoutOriginal;
+    });
+    setEnabledFilters((current) => {
+      const next = new Set(current);
+      if (original) next.delete(original);
+      if (criterionEditor.targetGroup === "must") next.add(nextValue);
+      return next;
+    });
+    setCriterionEditor(null);
+  }
+
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader action={<Avatar />} />
+      <main className="results-page content-with-nav">
+        <span className="section-kicker">Your search</span>
+        <h1>Here’s what I understood</h1>
+        <section className="summary-card">
+          <div className="criteria-heading">
+            <span className="micro-label">Must have</span>
+            <small>Filters results</small>
+          </div>
+          {mustHaves.map((item) => (
+            <div className="summary-row" key={item}>
+              <button
+                className="criterion-main"
+                onClick={() => toggleMustHave(item)}
+                aria-pressed={enabledFilters.has(item)}
+              >
+                {enabledFilters.has(item) ? (
+                  <Check size={15} weight="bold" />
+                ) : (
+                  <Plus size={15} />
+                )}
+                <span>{item}</span>
+              </button>
+              <button
+                className="criterion-edit"
+                onClick={() => openCriterionEditor("must", item)}
+                aria-label={`Edit must-have: ${item}`}
+              >
+                <PencilSimple size={14} />
+              </button>
+            </div>
+          ))}
+          <button
+            className="add-criterion"
+            onClick={() => openCriterionEditor("must")}
+          >
+            <Plus size={14} /> Add must-have
+          </button>
+          <div className="criteria-heading summary-gap">
+            <span className="micro-label">Preferences</span>
+            <small>Improves ranking</small>
+          </div>
+          {preferences.map((item) => (
+            <div className="summary-row" key={item}>
+              <button
+                className="criterion-main"
+                onClick={() => openCriterionEditor("preference", item)}
+              >
+                <Sparkle size={15} />
+                <span>{item}</span>
+              </button>
+              <button
+                className="criterion-edit"
+                onClick={() => openCriterionEditor("preference", item)}
+                aria-label={`Edit preference: ${item}`}
+              >
+                <PencilSimple size={14} />
+              </button>
+            </div>
+          ))}
+          <button
+            className="add-criterion"
+            onClick={() => openCriterionEditor("preference")}
+          >
+            <Plus size={14} /> Add preference
+          </button>
+          <button className="edit-search" onClick={() => go("search")}>
+            <PencilSimple size={15} /> Edit original search
+          </button>
+        </section>
+        <section className="inline-commute" aria-label="Commute preferences">
+          <div className="inline-commute-heading">
+            <div>
+              <span className="micro-label">Commute</span>
+              <strong>{anchorLabel ? `Comparing from ${anchorLabel}` : "Add a destination"}</strong>
+            </div>
+            {anchorLabel && (
+              <span className="commute-live-state">
+                {commuteLoading ? "Calculating…" : "Applied"}
+              </span>
+            )}
+          </div>
+          <label className="inline-commute-anchor">
+            <span>Office, landmark or locality</span>
+            <input
+              value={commuteAnchor}
+              onChange={(event) => setCommuteAnchor(event.target.value)}
+              placeholder="For example, Ecoworld"
+            />
+          </label>
+          <div className="inline-commute-options">
+            <label>
+              <span>Travel by</span>
+              <select
+                value={selectedTravelMode}
+                onChange={(event) =>
+                  setSelectedTravelMode(event.target.value as TravelMode)
+                }
+              >
+                <option value="driving">Car / cab</option>
+                <option value="transit">Public transit</option>
+                <option value="walking">Walking</option>
+                <option value="cycling">Cycling</option>
+              </select>
+            </label>
+            <label>
+              <span>Time</span>
+              <select
+                value={selectedTimeBand}
+                onChange={(event) =>
+                  setSelectedTimeBand(event.target.value as TimeBand)
+                }
+              >
+                <option value="now">Now</option>
+                <option value="morning">Morning peak</option>
+                <option value="evening">Evening peak</option>
+                <option value="off_peak">Off-peak</option>
+              </select>
+            </label>
+          </div>
+          <small className="commute-privacy-copy">
+            NestLoop uses an approximate destination, never your exact workplace address.
+          </small>
+        </section>
+        <div className="results-heading">
+          <div>
+            <span className="section-kicker">Best matches</span>
+            <h2>
+              {visibleListings.length} strong matches
+              {anchorLabel ? ` near ${anchorLabel}` : ""}
+            </h2>
+            <small className="routing-status">
+              {commuteLoading
+                ? "Calculating travel times…"
+                : `${travelMode.replace("_", " ")} · ${timeBand.replace("_", " ")}`}
+            </small>
+          </div>
+          <button className="icon-button" onClick={() => setFiltersOpen(true)}>
+            <ListChecks size={20} />
+          </button>
+        </div>
+        <div className="match-list">
+          {visibleListings.length === 0 && (
+            <Notice
+              icon={<MagnifyingGlass size={18} />}
+              title={candidateListings.length ? "No exact matches with every active filter" : "No live rooms yet"}
+              body={candidateListings.length ? "Turn off one must-have or save the search for new vacancies." : "Save your search and NestLoop will notify you when a household publishes a room."}
+              tone="ivory"
+            />
+          )}
+          {visibleListings.map(({ listing: match, commute, explanation }, index) => (
+            <article className="match-card" key={match.id}>
+              <button
+                className="match-image"
+                onClick={() => openListing(match.id, commute, match.fit)}
+              >
+                <ListingVisual listing={match} index={index} width={353} height={210} />
+                <span>{match.fit} % fit</span>
+              </button>
+              <div className="match-copy">
+                <div className="match-location-row">
+                  <span className="micro-label">{match.area}</span>
+                  {match.sourceText?.trim() && <span className="new-listing-badge">New</span>}
+                </div>
+                <h3>{match.title}</h3>
+                <p>
+                  <strong>{money(match.effective)}</strong> total / month
+                </p>
+                <div className="match-tags">
+                  <span>{match.room.split(",")[0]}</span>
+                  <span>{match.furnished ? "Furnished" : "Unfurnished"}</span>
+                </div>
+                {anchorLabel && (
+                  <span className="commute-meta">
+                    <MapPin size={13} weight="fill" />
+                    {commuteSummary(match, commute)}
+                  </span>
+                )}
+                <span className="match-explanation">
+                  <Sparkle size={12} weight="fill" /> {explanation}
+                </span>
+              </div>
+              <button
+                className={cx("save-float", savedIds.includes(match.id) && "saved")}
+                onClick={() => toggleSaved(match.id)}
+                aria-label={savedIds.includes(match.id) ? "Remove saved room" : "Save room"}
+              >
+                <Heart size={18} weight={savedIds.includes(match.id) ? "fill" : "regular"} />
+              </button>
+            </article>
+          ))}
+        </div>
+      </main>
+      <BottomNav active="search" navigate={go} />
+      {filtersOpen && (
+        <div className="sheet-scrim" onClick={() => setFiltersOpen(false)}>
+          <section className="bottom-sheet filter-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="sheet-handle" />
+            <div className="sheet-title-row">
+              <div>
+                <span className="micro-label">Tune your search</span>
+                <h2>
+                  {visibleListings.length
+                    ? `Refine ${visibleListings.length} ${visibleListings.length === 1 ? "match" : "matches"}`
+                    : "Adjust your must-haves"}
+                </h2>
+              </div>
+              <button className="icon-button" onClick={() => setFiltersOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            {mustHaves.map((item) => (
+              <label className="toggle-row" key={item}>
+                <span>{item}</span>
+                <input
+                  type="checkbox"
+                  checked={enabledFilters.has(item)}
+                  onChange={() => toggleMustHave(item)}
+                />
+              </label>
+            ))}
+            <Button onClick={() => setFiltersOpen(false)}>
+              Update results
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                void saveSearch({
+                  mustHaves,
+                  preferences,
+                  commuteAnchor,
+                  travelMode: selectedTravelMode,
+                  timeBand: selectedTimeBand,
+                })
+              }
+            >
+              Save this search
+            </Button>
+          </section>
+        </div>
+      )}
+      {criterionEditor && (
+        <div className="sheet-scrim" onClick={() => setCriterionEditor(null)}>
+          <section
+            className="bottom-sheet criterion-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit search criterion"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="sheet-handle" />
+            <div className="sheet-title-row">
+              <div>
+                <span className="micro-label">
+                  {criterionEditor.original ? "Edit criterion" : "Add criterion"}
+                </span>
+                <h2>What matters for this move?</h2>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setCriterionEditor(null)}
+                aria-label="Close criterion editor"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <label className="criterion-input">
+              <span>Requirement</span>
+              <input
+                autoFocus
+                value={criterionEditor.value}
+                onChange={(event) =>
+                  setCriterionEditor({
+                    ...criterionEditor,
+                    value: event.target.value,
+                  })
+                }
+                placeholder="For example, within 3 km of Ecoworld"
+              />
+            </label>
+            <span className="field-label">Use as</span>
+            <div className="criterion-type">
+              <button
+                className={criterionEditor.targetGroup === "must" ? "active" : ""}
+                onClick={() =>
+                  setCriterionEditor({
+                    ...criterionEditor,
+                    targetGroup: "must",
+                  })
+                }
+              >
+                <CheckCircle size={16} /> Must-have
+                <small>Filters results</small>
+              </button>
+              <button
+                className={
+                  criterionEditor.targetGroup === "preference" ? "active" : ""
+                }
+                onClick={() =>
+                  setCriterionEditor({
+                    ...criterionEditor,
+                    targetGroup: "preference",
+                  })
+                }
+              >
+                <Sparkle size={16} /> Preference
+                <small>Improves ranking</small>
+              </button>
+            </div>
+            <Button disabled={!criterionEditor.value.trim()} onClick={saveCriterion}>
+              {criterionEditor.original ? "Save change" : "Add to search"}
+            </Button>
+            {criterionEditor.original && (
+              <button className="remove-criterion" onClick={removeCriterion}>
+                Remove from search
+              </button>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListingScreen({
+  go,
+  listing,
+  saved,
+  toggleSaved,
+  commute,
+  extras,
+  reserveExtra,
+  beginInterest,
+}: {
+  go: (screen: Screen) => void;
+  listing: ListingData;
+  saved: boolean;
+  toggleSaved: () => void;
+  commute?: CommuteResult;
+  extras: MoveInExtra[];
+  reserveExtra: (extraId: string) => Promise<void>;
+  beginInterest: () => void;
+}) {
+  const [tab, setTab] = useState<"room" | "home" | "household">("room");
+  const additionalMonthly = Math.max(listing.effective - listing.rent, 0);
+  return (
+    <div className="screen ivory-screen">
+      <div className="listing-hero">
+        <ListingVisual listing={listing} width={393} height={280} />
+        <button className="photo-back" onClick={() => go("results")}>
+          <ArrowLeft size={19} weight="bold" />
+        </button>
+        <button className="photo-save" onClick={toggleSaved}>
+          <Heart size={19} weight={saved ? "fill" : "regular"} />
+        </button>
+        <span className="photo-count">
+          <ImageSquare size={14} /> 1 / {Math.max(listing.photos?.length ?? 0, 1)}
+        </span>
+      </div>
+      <main className="listing-page">
+        <span className="micro-label">{listing.room.split(",")[0]} · {listing.locality}</span>
+        <h1>{listing.title}</h1>
+        <p className="listing-price">
+          <strong>{money(listing.effective)}</strong> total / month
+        </p>
+        <div className="listing-badges">
+          {listing.fit > 0 && <span><Sparkle size={14} /> {listing.fit}% fit</span>}
+          <span><ShieldCheck size={14} /> {listing.confirmed}</span>
+        </div>
+        <div className="segmented-control">
+          {(["room", "home", "household"] as const).map((item) => (
+            <button
+              className={tab === item ? "active" : ""}
+              key={item}
+              onClick={() => setTab(item)}
+            >
+              {item[0].toUpperCase() + item.slice(1)}
+            </button>
+          ))}
+        </div>
+        {tab === "room" && (
+          <>
+            <div className="fact-list">
+              {[
+                [listing.room, "Private sleeping space"],
+                [listing.furnished ? "Furnished" : "Unfurnished", "Room furnishing"],
+                [listing.bath, "Bathroom arrangement"],
+                [listing.balcony, "Balcony access"],
+              ].map(([title, detail], index) => {
+                const icons = [House, Buildings, ShieldCheck, MapPin];
+                const Icon = icons[index];
+                return (
+                  <div className="fact-row" key={title}>
+                    <Icon size={19} weight="duotone" />
+                    <div><strong>{title}</strong><small>{detail}</small></div>
+                  </div>
+                );
+              })}
+            </div>
+            <section className="cost-summary">
+              <span className="micro-label">Total monthly cost</span>
+              <h2>{money(listing.effective)}</h2>
+              <p>The amount to budget each month based on details supplied by the poster.</p>
+              <div className="cost-breakdown">
+                <div><span>Room rent</span><strong>{money(listing.rent)}</strong></div>
+                {additionalMonthly > 0 && (
+                  <div>
+                    <span>Additional monthly costs</span>
+                    <strong>{money(additionalMonthly)}</strong>
+                    <small>Included in the total; itemisation not provided yet.</small>
+                  </div>
+                )}
+                {additionalMonthly === 0 && /utilit|electric|maintenance/i.test(listing.sourceText ?? "") && (
+                  <div className="cost-warning-row">
+                    <span>Utilities or other charges</span>
+                    <strong>Amount not provided</strong>
+                    <small>Budget separately until the household confirms the amount.</small>
+                  </div>
+                )}
+              </div>
+              <div className="deposit-row">
+                <span><small>One-time payment</small>Security deposit</span>
+                <strong>{listing.deposit}</strong>
+              </div>
+            </section>
+          </>
+        )}
+        {tab === "home" && (
+          <div className="detail-stack">
+            <Notice
+              icon={<Buildings size={20} />}
+              title={listing.area}
+              body={listing.description}
+            />
+            <div className="detail-row"><span>Move-in</span><strong>{listing.moveIn}</strong></div>
+            {commute && (
+              <>
+                <div className="detail-row">
+                  <span>Distance & commute</span>
+                  <strong>{commuteSummary(listing, commute)}</strong>
+                </div>
+                <Notice
+                  icon={<Lock size={18} />}
+                  title={`${commute.provider === "mapbox" ? "Routed" : "Estimated"} · ${commute.mode.replace("_", " ")}`}
+                  body={commute.note}
+                  tone="ivory"
+                />
+              </>
+            )}
+          </div>
+        )}
+        {tab === "household" && (
+          <section className="household-section">
+            <div className="household-summary">
+              <span className="household-icon"><Users size={22} weight="duotone" /></span>
+              <div>
+                <span className="micro-label">Current household</span>
+                <h2>{listing.household}</h2>
+                <p>Shared by the poster. Member names and contact details stay private until interest is accepted.</p>
+              </div>
+            </div>
+            <div className="household-details">
+              <div><span>Home rhythm</span><strong>{listing.rules[0] ?? "Not provided"}</strong></div>
+              <div><span>Smoking</span><strong>{listing.rules.some((rule) => rule.toLowerCase().includes("smok")) ? "Non-smoking home" : "Not provided"}</strong></div>
+              <div><span>Shared responsibilities</span><strong>{listing.rules.find((rule) => /clean|chore|reset/i.test(rule)) ?? "Not provided"}</strong></div>
+            </div>
+            <Notice
+              icon={<ShieldCheck size={18} />}
+              title={listing.confirmed}
+              body="Household information is poster-supplied. Ask questions in chat before arranging a visit."
+              tone="ivory"
+            />
+          </section>
+        )}
+        {extras.length > 0 && (
+          <section className="move-in-extras">
+            <div className="section-title-row">
+              <h2>Move-in extras</h2>
+              <span>Optional · sold by the household</span>
+            </div>
+            <p>Useful items the outgoing resident can leave ready for your move.</p>
+            {extras.map((extra) => {
+              const reservedForSeeker =
+                extra.status === "reserved" && extra.reserved_by === "demo-seeker";
+              return (
+                <article className="move-in-extra-card" key={extra.id}>
+                  <span className="move-in-extra-icon"><House size={19} weight="duotone" /></span>
+                  <div>
+                    <strong>{extra.title}</strong>
+                    <small>{extra.condition.replaceAll("_", " ")} · {extra.description || "Ready for handover"}</small>
+                  </div>
+                  <strong>{money(extra.price_paise / 100)}</strong>
+                  <button
+                    disabled={extra.status !== "available"}
+                    onClick={() => void reserveExtra(extra.id)}
+                  >
+                    {reservedForSeeker
+                      ? "Reserved for you"
+                      : extra.status === "available"
+                        ? "Reserve"
+                        : extra.status}
+                  </button>
+                </article>
+              );
+            })}
+            <small className="extras-disclaimer">NestLoop only helps both people coordinate. Payment and item inspection happen directly during handover.</small>
+          </section>
+        )}
+      </main>
+      <div className="sticky-action-bar">
+        <button className="button button-secondary" onClick={toggleSaved}>
+          <Heart size={19} weight={saved ? "fill" : "regular"} /> Save
+        </button>
+        <Button onClick={beginInterest}>I’m interested</Button>
+      </div>
+    </div>
+  );
+}
+
+function InterestScreen({
+  go,
+  onSent,
+  listingId,
+  profile,
+}: {
+  go: (screen: Screen) => void;
+  onSent: () => void;
+  listingId: string;
+  profile?: PilotProfile;
+}) {
+  const [message, setMessage] = useState("");
+  const defaultMessage =
+    "I’m interested in this home and would like to connect with the household.";
+  return (
+    <div className="screen listing-backdrop">
+      <div className="dimmed-room">
+        <Image src="/assets/nestloop-room-sunlit.png" alt="" width={393} height={280} unoptimized />
+      </div>
+      <section className="bottom-sheet interest-sheet">
+        <div className="sheet-handle" />
+        <h1>Review and send</h1>
+        <p>The household will receive your profile. Add a note only if you want to.</p>
+        <div className="identity-line">
+          <Avatar size="medium" />
+          <div><strong>{profile?.display_name ?? "Ananya Rao"}</strong><small>Profile ready to share</small></div>
+          <button onClick={() => go("profile-setup")}>Edit</button>
+        </div>
+        <div className="interest-profile-preview">
+          <div><MapPin size={16} /><span>Work or study</span><strong>{profile?.workplace ?? "Ecoworld"}</strong></div>
+          <div><CalendarBlank size={16} /><span>Move-in</span><strong>{profile?.move_in ?? "10 Aug"}</strong></div>
+          <div><Wallet size={16} /><span>Budget</span><strong>{money((profile?.budget_paise ?? 2200000) / 100)}</strong></div>
+          <div><Users size={16} /><span>About</span><strong>{profile?.bio ?? "Easygoing, tidy and communicative"}</strong></div>
+        </div>
+        <label className="field-label">Optional note</label>
+        <textarea
+          className="form-textarea"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          placeholder="Anything specific you’d like the household to know?"
+        />
+        <Button
+          onClick={async () => {
+            await apiAction({
+              action: "interest.send",
+              actorId: "demo-seeker",
+              listingId,
+              message: message.trim() || defaultMessage,
+              moveIn: profile?.move_in ?? "2026-08-10",
+              workplace: profile?.workplace ?? "Ecoworld, Bellandur",
+              budgetPaise: profile?.budget_paise ?? 2200000,
+            });
+            onSent();
+            go("inbox");
+          }}
+        >
+          Send profile & interest
+        </Button>
+      </section>
+    </div>
+  );
+}
+
+function AuthScreen({
+  go,
+  onError,
+  afterAuth,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  afterAuth: Screen;
+}) {
+  const [mode, setMode] = useState<"phone" | "email">("phone");
+  const [value, setValue] = useState("98765 43210");
+  const [challengeId, setChallengeId] = useState("");
+  const [code, setCode] = useState("2468");
+  const [busy, setBusy] = useState(false);
+
+  async function continueAuth() {
+    setBusy(true);
+    try {
+      if (!challengeId) {
+        const result = await apiAction<{ challengeId: string; demoCode: string }>({
+          action: "auth.request-code",
+          actorId: "demo-seeker",
+          destination: mode === "phone" ? `+91${value.replace(/\s/g, "")}` : value,
+        });
+        setChallengeId(result.challengeId);
+        setCode(result.demoCode);
+      } else {
+        await apiAction({
+          action: "auth.verify-code",
+          actorId: "demo-seeker",
+          challengeId,
+          code,
+        });
+        go(afterAuth);
+      }
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader onBack={() => go("listing")} dark action={false} />
+      <main className="auth-page">
+        <h1>Save your progress</h1>
+        <p>Sign in to save rooms, send interest and keep conversations in one place.</p>
+        <div className="segmented-control dark-segmented">
+          <button className={mode === "phone" ? "active" : ""} onClick={() => setMode("phone")}>
+            <Phone size={16} /> Phone
+          </button>
+          <button className={mode === "email" ? "active" : ""} onClick={() => setMode("email")}>
+            <Envelope size={16} /> Email
+          </button>
+        </div>
+        <label className="auth-input">
+          <span>{mode === "phone" ? "+91" : "Email"}</span>
+          <input value={value} onChange={(e) => setValue(e.target.value)} />
+        </label>
+        {challengeId ? (
+          <div className="code-row">
+            {code.split("").map((digit, index) => <span key={`${digit}-${index}`}>{digit}</span>)}
+          </div>
+        ) : null}
+        <Button
+          onClick={() => void continueAuth()}
+          disabled={busy}
+        >
+          {busy ? "Please wait…" : challengeId ? "Verify and continue" : "Send code"}
+        </Button>
+        <Notice
+          icon={<Lock size={18} />}
+          title="We use your contact details for account access only"
+          body="Nothing is shown publicly without your permission."
+        />
+      </main>
+    </div>
+  );
+}
+
+function ProfileSetupScreen({
+  go,
+  onError,
+  profile,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  profile?: PilotProfile;
+}) {
+  const [workplace, setWorkplace] = useState(profile?.workplace ?? "Ecoworld");
+  const [bio, setBio] = useState(
+    profile?.bio ??
+      "I’m easygoing, keep shared spaces tidy, and value clear communication.",
+  );
+
+  async function saveProfile() {
+    try {
+      await apiAction({
+        action: "profile.update",
+        actorId: "demo-seeker",
+        displayName: profile?.display_name ?? "Ananya Rao",
+        workplace,
+        budgetPaise: 2200000,
+        moveIn: "2026-08-10",
+        bio,
+      });
+      go("interest");
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not update the profile.");
+    }
+  }
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go(hasCompleteProfile(profile) ? "interest" : "auth")} title="NestLoop" action={<Avatar />} />
+      <main className="form-page">
+        <h1>Complete your profile</h1>
+        <p>These details can be reused whenever you send interest.</p>
+        <div className="two-col">
+          <label className="select-field"><small>When do you plan to move?</small><strong>10 Aug</strong><CaretDown size={15} /></label>
+          <label className="select-field"><small>Where do you work or study?</small><input value={workplace} onChange={(e) => setWorkplace(e.target.value)} /></label>
+        </div>
+        <label className="field-label">What’s your ideal budget?</label>
+        <div className="budget-fields">
+          <span>₹18k – ₹24k</span><span>Total monthly cost</span>
+        </div>
+        <label className="field-label">Introduce yourself in a few words</label>
+        <textarea className="form-textarea" value={bio} onChange={(event) => setBio(event.target.value)} />
+        <label className="field-label">What’s your preferred household?</label>
+        <div className="chip-grid">
+          {["Quiet evenings", "Social weekends", "Early mornings", "Flexible routine"].map((item, i) => (
+            <Chip key={item} selected={i === 0}>{item}</Chip>
+          ))}
+        </div>
+        <Button onClick={() => void saveProfile()}>Continue</Button>
+        <Button variant="ghost" onClick={() => go("interest")}>Finish later</Button>
+      </main>
+    </div>
+  );
+}
+
+function InboxScreen({
+  go,
+  interests,
+  messages,
+  openInterest,
+  unreadCount,
+}: {
+  go: (screen: Screen) => void;
+  interests: PilotInterest[];
+  messages: PilotMessage[];
+  openInterest: (interestId: string) => void;
+  unreadCount: number;
+}) {
+  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const conversations = interests.map((interest, index) => {
+        const threadMessages = messages.filter((message) => message.interest_id === interest.id);
+        const latest = threadMessages.at(-1);
+        return {
+          id: interest.id,
+          name: interest.listing_title ?? interest.seeker_name ?? "NestLoop household",
+          text: latest?.body ?? interest.message,
+          time: latest ? new Date(latest.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "New",
+          state: interest.status.replaceAll("_", " "),
+          unread: unreadCount > 0 && index === 0,
+        };
+      });
+  const visibleConversations =
+    filter === "unread" ? conversations.filter((item) => item.unread) : conversations;
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="inbox-page content-with-nav">
+        <h1>Conversations</h1>
+        <div className="segmented-control glass-segmented">
+          <button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All <span>{conversations.length}</span></button>
+          <button className={filter === "unread" ? "active" : ""} onClick={() => setFilter("unread")}>Unread <span>{unreadCount}</span></button>
+        </div>
+        <div className="conversation-list">
+          {visibleConversations.map(({ id, name, text, time, state }) => (
+            <button className="conversation-row" key={id} onClick={() => openInterest(id)}>
+              <span className="conversation-home-icon"><House size={20} weight="duotone" /></span>
+              <div>
+                <div className="conversation-name"><strong>{name}</strong><small>{time}</small></div>
+                <p>{text}</p>
+                <span className={cx(state === "closed" && "closed")}>{state}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+        {!visibleConversations.length && (
+          <Notice
+            icon={<ChatCircleDots size={18} />}
+            title={filter === "unread" ? "No unread conversations" : "No conversations yet"}
+            body={filter === "unread" ? "You’re all caught up." : "Conversations will appear after you send interest in a home."}
+          />
+        )}
+      </main>
+      <BottomNav active="inbox" navigate={go} />
+    </div>
+  );
+}
+
+function ChatScreen({
+  go,
+  actorId,
+  onError,
+  interestId,
+  initialMessages,
+  listing,
+  visit,
+  onChanged,
+}: {
+  go: (screen: Screen) => void;
+  actorId: string;
+  onError: (message: string) => void;
+  interestId: string;
+  initialMessages: PilotMessage[];
+  listing: ListingData;
+  visit?: PilotVisit;
+  onChanged: () => Promise<void>;
+}) {
+  const [draft, setDraft] = useState("");
+  const [optimisticMessages, setOptimisticMessages] = useState<Array<[string, string]>>([]);
+  const threadMessages = initialMessages.filter(
+    (message) => message.interest_id === interestId,
+  );
+  const participantName =
+    threadMessages.find((message) => message.sender_id !== actorId)?.sender_name ??
+    "Household";
+  const messages: Array<[string, string]> = [
+    ...threadMessages.map(
+      (message) =>
+        [
+          message.sender_id === actorId ? "mine" : "theirs",
+          message.body,
+        ] as [string, string],
+    ),
+    ...optimisticMessages,
+  ];
+  useEffect(() => {
+    void apiAction({
+      action: "conversation.read",
+      actorId,
+      interestId,
+      readAt: Date.now(),
+    });
+  }, [actorId, interestId, initialMessages.length]);
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    const body = draft.trim();
+    try {
+      await apiAction({
+        action: "message.send",
+        actorId,
+        interestId,
+        body,
+      });
+      setOptimisticMessages((current) => [...current, ["mine", body]]);
+      setDraft("");
+      await onChanged();
+      setOptimisticMessages([]);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not send the message.");
+    }
+  }
+  return (
+    <div className="screen ivory-screen">
+      <header className="chat-header">
+        <button className="icon-button" onClick={() => go("inbox")}><ArrowLeft size={20} /></button>
+        <span className="chat-household-icon"><Users size={20} weight="duotone" /></span>
+        <div><strong>{participantName}</strong><small>{listing.title}</small></div>
+        <button className="report-link" onClick={() => go("report")}><Flag size={15} /> Report</button>
+      </header>
+      <main className="chat-page">
+        <div className="chat-day">Conversation</div>
+        {messages.length === 0 && (
+          <Notice
+            icon={<ChatCircleDots size={18} />}
+            title="Start the conversation"
+            body="Your profile and interest have been shared. Ask the household anything about the room or home."
+            tone="ivory"
+          />
+        )}
+        {messages.map(([side, text], index) => (
+          <div className={cx("message", side === "mine" && "message-mine")} key={`${text}-${index}`}>
+            {side !== "mine" && <span className="message-household-icon"><Users size={15} /></span>}
+            <p>{text}</p>
+          </div>
+        ))}
+        <div className="visit-card">
+          <CalendarBlank size={20} weight="duotone" />
+          <div>
+            <strong>Home visit</strong>
+            <p>
+              {visit
+                ? new Date(visit.starts_at).toLocaleString("en-IN", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : "No visit proposed yet"}
+              <br />{listing.area}
+            </p>
+          </div>
+        </div>
+        <div className="visit-actions">
+          <Button
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await apiAction({
+                  action: "visit.propose",
+                  actorId,
+                  interestId,
+                  startsAt: Date.now() + 5 * 24 * 60 * 60 * 1000,
+                });
+                await onChanged();
+              } catch (error) {
+                onError(error instanceof Error ? error.message : "Could not suggest another time.");
+              }
+            }}
+          >
+            Suggest another time
+          </Button>
+          <Button
+            variant="coral"
+            onClick={async () => {
+              try {
+                await apiAction({
+                  action: "visit.respond",
+                  actorId,
+                  visitId: visit?.id ?? "demo-visit",
+                  status: "confirmed",
+                });
+                await onChanged();
+              } catch (error) {
+                onError(error instanceof Error ? error.message : "Could not confirm the visit.");
+              }
+            }}
+          >
+            Accept visit
+          </Button>
+        </div>
+        <Notice
+          icon={<ShieldCheck size={18} />}
+          title="Meet in a shared space first"
+          body="Keep communication in NestLoop until you feel comfortable."
+          tone="ivory"
+        />
+      </main>
+      <form className="message-composer" onSubmit={send}>
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Write a message…" />
+        <button type="submit" aria-label="Send message"><PaperPlaneTilt size={19} weight="fill" /></button>
+      </form>
+    </div>
+  );
+}
+
+function PostScreen({
+  go,
+  post,
+  setPost,
+  photos,
+  setPhotos,
+  videoUrl,
+  setVideoUrl,
+  onError,
+}: {
+  go: (screen: Screen) => void;
+  post: string;
+  setPost: (value: string) => void;
+  photos: string[];
+  setPhotos: (value: string[]) => void;
+  videoUrl: string;
+  setVideoUrl: (value: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [videoOpen, setVideoOpen] = useState(false);
+
+  async function uploadPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    const form = new FormData();
+    form.set("actorId", "demo-poster");
+    Array.from(files).slice(0, 8).forEach((file) => form.append("files", file));
+    try {
+      const response = await fetch("/api/media", { method: "POST", body: form });
+      const result = (await response.json()) as {
+        uploaded?: Array<{ url: string }>;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error ?? "Upload failed.");
+      setPhotos([...photos, ...(result.uploaded ?? []).map((item) => item.url)].slice(0, 8));
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not upload the photos.");
+    }
+  }
+
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader onBack={() => go("welcome")} dark action={<Avatar />} />
+      <main className="post-page">
+        <span className="section-kicker">Create vacancy</span>
+        <h1>Start with the post you already wrote</h1>
+        <p>NestLoop will organize it into room, home, household, costs and move-in details.</p>
+        <textarea
+          value={post}
+          onChange={(e) => setPost(e.target.value)}
+          placeholder="Paste or write the real vacancy details: rent, monthly costs, move-in date, room features and household preferences."
+        />
+        <div className="upload-row">
+          {photos.slice(0, 2).map((photo) => (
+            <Image src={photo} alt="Room upload preview" key={photo} width={130} height={75} unoptimized />
+          ))}
+          <label className="upload-button">
+            <Camera size={22} /><span>Add photos</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={(event) => void uploadPhotos(event.target.files)}
+            />
+          </label>
+        </div>
+        <button className="add-video" onClick={() => setVideoOpen((value) => !value)}><Plus size={17} /> Add a video link <CaretRight size={17} /></button>
+        {videoOpen && (
+          <label className="auth-input">
+            <span>URL</span>
+            <input
+              value={videoUrl}
+              onChange={(event) => setVideoUrl(event.target.value)}
+              placeholder="https://youtu.be/…"
+              type="url"
+            />
+          </label>
+        )}
+        <Notice
+          icon={photos.length >= 2 ? <Lock size={18} /> : <Camera size={18} />}
+          title={photos.length >= 2 ? "Photos ready" : "Add at least 2 real photos"}
+          body={photos.length >= 2 ? "Exact addresses stay private; only the approximate locality appears publicly." : "Use current photos of the available room. NestLoop will never substitute demo photos in your listing."}
+          tone={photos.length >= 2 ? "moss" : "ivory"}
+        />
+        <Button disabled={photos.length < 2 || post.trim().length < 20} onClick={() => go("post-basics")}>Continue</Button>
+      </main>
+    </div>
+  );
+}
+
+function PostBasicsScreen({
+  go,
+  createDraft,
+  basics,
+  setBasics,
+}: {
+  go: (screen: Screen) => void;
+  createDraft: () => Promise<void>;
+  basics: ListingBasics;
+  setBasics: (value: ListingBasics) => void;
+}) {
+  const [hasPhotoPermission, setHasPhotoPermission] = useState(false);
+  const basicsComplete = Boolean(
+    basics.locality.trim() &&
+      basics.roomType.trim() &&
+      basics.availableFrom.trim() &&
+      basics.posterRelationship.trim(),
+  );
+  const rows = [
+    [MapPin, "Approximate locality", "locality"],
+    [Buildings, "Which space is becoming available?", "roomType"],
+    [CalendarBlank, "Available from", "availableFrom"],
+    [Users, "Who is posting?", "posterRelationship"],
+  ] as const;
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go("post")} title="A few basics first" action={<Avatar />} />
+      <main className="form-page">
+        <span className="progress-label">Step 2 of 3</span>
+        <div className="form-row-list">
+          {rows.map(([Icon, label, field]) => (
+            <label className="form-row" key={label}>
+              <span className="form-row-icon"><Icon size={21} weight="duotone" /></span>
+              <span>
+                <small>{label}</small>
+                <input
+                  value={basics[field]}
+                  onChange={(event) => setBasics({ ...basics, [field]: event.target.value })}
+                />
+              </span>
+            </label>
+          ))}
+        </div>
+        <Notice icon={<Lock size={17} />} title="Approximate locality only" body="The exact address remains private until both people confirm a visit." tone="ivory" />
+        <label className="check-row solid-check"><input type="checkbox" checked={hasPhotoPermission} onChange={(event) => setHasPhotoPermission(event.target.checked)} /><span>I have permission to publish these room photos.</span></label>
+        <Button disabled={!basicsComplete || !hasPhotoPermission} icon={<Sparkle size={18} weight="fill" />} onClick={() => void createDraft()}>Create my draft</Button>
+        <Button variant="ghost" onClick={() => go("post")}>Back</Button>
+      </main>
+    </div>
+  );
+}
+
+function DraftScreen({
+  go,
+  publishDraft,
+  listingDraft,
+  setListingDraft,
+  discardDraft,
+  onSaved,
+  recheckEvidence,
+}: {
+  go: (screen: Screen) => void;
+  publishDraft: () => Promise<void>;
+  listingDraft: ListingDraft | null;
+  setListingDraft: (value: ListingDraft | null) => void;
+  discardDraft: () => Promise<void>;
+  onSaved: () => void;
+  recheckEvidence: (
+    photos: EvidencePhoto[],
+    confirmedClaimKeys: string[],
+  ) => Promise<void>;
+}) {
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const details = ["Shared facilities", "Household", "Costs", "Move-in", "Rules"];
+  const review = listingDraft?.draft.evidenceReview;
+  const confirmedClaimKeys =
+    review?.claims
+      .filter((claim) => claim.state === "owner_confirmed")
+      .map((claim) => claim.key) ?? [];
+  const roomClaim = review?.claims.find((claim) => claim.key === "private_room");
+  const hasMinimumRoomEvidence = Boolean(
+    roomClaim && roomClaim.supportedCount >= roomClaim.requiredCount,
+  );
+  const availableLabels = [
+    "private_room",
+    "balcony",
+    "bathroom",
+    "living_room",
+    "kitchen",
+    "bed",
+    "wardrobe",
+    "desk",
+    "window",
+    "other",
+  ];
+  const displayLabel = (label: string) =>
+    label
+      .replaceAll("_", " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+  async function applyEvidence(
+    photos: EvidencePhoto[],
+    nextConfirmed = confirmedClaimKeys,
+  ) {
+    setEvidenceBusy(true);
+    await recheckEvidence(photos, nextConfirmed);
+    setEvidenceBusy(false);
+  }
+
+  async function addOwnerLabel(photo: EvidencePhoto, label: string) {
+    if (!review || !label || photo.ownerLabels.includes(label)) return;
+    await applyEvidence(
+      review.photos.map((item) =>
+        item.id === photo.id
+          ? {
+              ...item,
+              ownerLabels: [...item.ownerLabels, label],
+              rejectedAiLabels: item.rejectedAiLabels.filter(
+                (rejected) => rejected !== label,
+              ),
+            }
+          : item,
+      ),
+    );
+  }
+
+  async function removeOwnerLabel(photo: EvidencePhoto, label: string) {
+    if (!review) return;
+    await applyEvidence(
+      review.photos.map((item) =>
+        item.id === photo.id
+          ? {
+              ...item,
+              ownerLabels: item.ownerLabels.filter((value) => value !== label),
+            }
+          : item,
+      ),
+    );
+  }
+
+  async function toggleAiLabel(photo: EvidencePhoto, label: string) {
+    if (!review) return;
+    const rejected = photo.rejectedAiLabels.includes(label);
+    await applyEvidence(
+      review.photos.map((item) =>
+        item.id === photo.id
+          ? {
+              ...item,
+              rejectedAiLabels: rejected
+                ? item.rejectedAiLabels.filter((value) => value !== label)
+                : [...item.rejectedAiLabels, label],
+            }
+          : item,
+      ),
+    );
+  }
+
+  async function toggleClaimConfirmation(claimKey: string) {
+    if (!review) return;
+    const next = confirmedClaimKeys.includes(claimKey)
+      ? confirmedClaimKeys.filter((key) => key !== claimKey)
+      : [...confirmedClaimKeys, claimKey];
+    await applyEvidence(review.photos, next);
+  }
+
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go("post-basics")} action={<Avatar />} />
+      <main className="draft-page">
+        <span className="section-kicker">AI draft</span>
+        <h1>Check the draft</h1>
+        <p>
+          We separated what your post claims from what the photos actually
+          support. You can correct every label.
+        </p>
+        {review && (
+          <section className="evidence-overview">
+            <div className="evidence-score-row">
+              <div>
+                <span className="micro-label">Evidence completeness</span>
+                <strong>{review.completenessScore}%</strong>
+              </div>
+              <span className={cx("analysis-source", review.source)}>
+                {review.source === "openai"
+                  ? "AI vision checked"
+                  : "Manual review needed"}
+              </span>
+            </div>
+            <div className="evidence-meter">
+              <span style={{ width: `${review.completenessScore}%` }} />
+            </div>
+            {review.missingWarnings.map((warning) => (
+              <div className="evidence-warning" key={warning}>
+                <Warning size={14} /> {warning}
+              </div>
+            ))}
+            {review.contradictions.map((contradiction) => (
+              <div className="evidence-warning contradiction" key={contradiction}>
+                <Warning size={14} /> {contradiction}
+              </div>
+            ))}
+          </section>
+        )}
+        <section className="draft-card evidence-claims">
+          {(review?.claims ?? []).map((claim) => (
+            <div className="draft-row evidence-claim-row" key={claim.key}>
+              <span>
+                {claim.label}
+                <small>
+                  {claim.supportedCount}/{claim.requiredCount} supporting photos
+                </small>
+              </span>
+              <button
+                className={cx("evidence-state", claim.state)}
+                disabled={evidenceBusy}
+                onClick={() => void toggleClaimConfirmation(claim.key)}
+                title="Confirm or remove owner confirmation"
+              >
+                {claim.state === "ai_detected" && <Sparkle size={13} />}
+                {claim.state === "owner_confirmed" && (
+                  <CheckCircle size={13} weight="fill" />
+                )}
+                {claim.state === "not_photo_supported" && <Warning size={13} />}
+                {claim.state.replaceAll("_", " ")}
+              </button>
+            </div>
+          ))}
+          <div className="uncertain-box">
+            <strong>Is the balcony private to this room?</strong>
+            <div>
+              <Chip
+                selected={listingDraft?.draft.privateBalcony ?? true}
+                onClick={() =>
+                  listingDraft &&
+                  setListingDraft({
+                    ...listingDraft,
+                    draft: { ...listingDraft.draft, privateBalcony: true },
+                  })
+                }
+              >
+                Yes
+              </Chip>
+              <Chip
+                selected={listingDraft ? !listingDraft.draft.privateBalcony : false}
+                onClick={() =>
+                  listingDraft &&
+                  setListingDraft({
+                    ...listingDraft,
+                    draft: { ...listingDraft.draft, privateBalcony: false },
+                  })
+                }
+              >
+                No
+              </Chip>
+              <Chip onClick={() =>
+                listingDraft &&
+                setListingDraft({
+                  ...listingDraft,
+                  draft: { ...listingDraft.draft, privateBalcony: false },
+                })
+              }>Shared</Chip>
+            </div>
+          </div>
+          {details.map((item) => (
+            <div className="draft-row" key={item}><span>{item}</span><span className="confirmed"><CheckCircle size={14} weight="fill" /> From your post</span></div>
+          ))}
+        </section>
+        <section className="photo-evidence-section">
+          <div className="photo-evidence-heading">
+            <div>
+              <span className="section-kicker">Photo labels</span>
+              <h2>Edit what each photo proves</h2>
+            </div>
+            {evidenceBusy && <SpinnerGap className="spin" size={18} />}
+          </div>
+          {(review?.photos ?? []).map((photo, index) => (
+            <article className="evidence-photo-card" key={photo.id}>
+              <Image
+                src={photo.url}
+                alt={`Listing evidence ${index + 1}`}
+                width={120}
+                height={92}
+                unoptimized
+              />
+              <div>
+                <strong>Photo {index + 1}</strong>
+                {photo.duplicateOf && (
+                  <small className="duplicate-note">
+                    Duplicate of {photo.duplicateOf}
+                  </small>
+                )}
+                <span className="photo-label-caption">AI detected — tap to reject</span>
+                <div className="evidence-labels">
+                  {photo.aiLabels.length ? (
+                    photo.aiLabels.map((label) => (
+                      <button
+                        key={label}
+                        disabled={evidenceBusy}
+                        className={cx(
+                          "evidence-label",
+                          photo.rejectedAiLabels.includes(label) && "rejected",
+                        )}
+                        onClick={() => void toggleAiLabel(photo, label)}
+                      >
+                        {displayLabel(label)}
+                      </button>
+                    ))
+                  ) : (
+                    <small>No confident AI label</small>
+                  )}
+                </div>
+                <span className="photo-label-caption">Owner corrections</span>
+                <div className="evidence-labels owner-labels">
+                  {photo.ownerLabels.map((label) => (
+                    <button
+                      key={label}
+                      disabled={evidenceBusy}
+                      className="evidence-label"
+                      onClick={() => void removeOwnerLabel(photo, label)}
+                      title="Remove owner label"
+                    >
+                      {displayLabel(label)} <X size={10} />
+                    </button>
+                  ))}
+                  <select
+                    value=""
+                    disabled={evidenceBusy}
+                    aria-label={`Add owner label to photo ${index + 1}`}
+                    onChange={(event) =>
+                      void addOwnerLabel(photo, event.target.value)
+                    }
+                  >
+                    <option value="">+ Add label</option>
+                    {availableLabels
+                      .filter((label) => !photo.ownerLabels.includes(label))
+                      .map((label) => (
+                        <option value={label} key={label}>
+                          {displayLabel(label)}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+            </article>
+          ))}
+          <Button
+            variant="secondary"
+            disabled={evidenceBusy || !review}
+            icon={<Sparkle size={17} />}
+            onClick={() =>
+              review && void applyEvidence(review.photos, confirmedClaimKeys)
+            }
+          >
+            Recheck all evidence
+          </Button>
+        </section>
+        <Notice
+          icon={<ShieldCheck size={18} />}
+          title="Your exact address is never public"
+          body="Visitors see the approximate locality until you accept a visit."
+          tone="ivory"
+        />
+        {!hasMinimumRoomEvidence && (
+          <Notice
+            icon={<Warning size={18} />}
+            title="Two room photos are required"
+            body="Add or correct labels on at least two distinct photos that clearly show the private room."
+            tone="coral"
+          />
+        )}
+        <Button
+          disabled={!hasMinimumRoomEvidence || evidenceBusy}
+          onClick={() => void publishDraft()}
+        >
+          Confirm and publish
+        </Button>
+        <button className="text-link dark-link" onClick={onSaved}>Save draft</button>
+        <button className="withdraw-link" onClick={() => void discardDraft()}>Discard draft</button>
+      </main>
+    </div>
+  );
+}
+
+function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: ListingData }) {
+  const [copied, setCopied] = useState(false);
+  const shareUrl =
+    typeof window === "undefined"
+      ? `https://nestloop.in/listing/${listing.id}`
+      : `${window.location.origin}/?listing=${encodeURIComponent(listing.id)}`;
+  async function copyLink() {
+    await navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+  }
+  async function shareListing() {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: listing.title,
+          text: `${listing.room} in ${listing.locality} · ${money(listing.effective)} total per month.`,
+          url: shareUrl,
+        });
+      } else {
+        await copyLink();
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      await copyLink();
+    }
+  }
+  function downloadPreview() {
+    const imageUrl = listingImage(listing);
+    if (!imageUrl) return;
+    const link = document.createElement("a");
+    link.href = imageUrl;
+    link.download = `nestloop-${listing.locality.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-room.png`;
+    link.click();
+  }
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="live-page">
+        <CheckCircle size={44} weight="fill" />
+        <h1>Your vacancy is live</h1>
+        <p>Your listing is ready to share.</p>
+        <article className="live-listing">
+          <ListingVisual listing={listing} width={115} height={100} />
+          <div><span className="micro-label">{listing.area}</span><strong>{listing.title}</strong><small>{money(listing.effective)} total / month</small></div>
+        </article>
+        <label className="share-link"><span>{shareUrl}</span><button onClick={() => void copyLink()}><Copy size={15} /> {copied ? "Copied" : "Copy"}</button></label>
+        <span className="field-label light-label">Share where people already look</span>
+        <div className="share-actions">
+          <button onClick={() => void copyLink()}><Copy size={18} /> Copy link</button>
+          <button onClick={() => void shareListing()}><PaperPlaneTilt size={18} /> Share</button>
+          <button disabled={!listingImage(listing)} onClick={downloadPreview}><ImageSquare size={18} /> Download preview</button>
+        </div>
+        <article className="share-preview">
+          <ListingVisual listing={listing} width={86} height={80} alt="" />
+          <div><strong>{listing.title}</strong><small>{listing.room} · {listing.bath}</small><span>View on NestLoop</span></div>
+        </article>
+        <Notice icon={<ShieldCheck size={18} />} title="People can browse without creating an account" body="Sign-in is needed only to save or send interest." />
+        <Button onClick={() => go("dashboard")}>View poster dashboard</Button>
+      </main>
+    </div>
+  );
+}
+
+function PosterEmptyScreen({ go }: { go: (screen: Screen) => void }) {
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="dashboard-page content-with-nav">
+        <span className="section-kicker">Your listings</span>
+        <h1>No vacancy published yet</h1>
+        <div className="dark-empty">
+          <House size={38} weight="duotone" />
+          <h2>Create your first vacancy</h2>
+          <p>Add the real room details and at least two current photos. Your dashboard will appear after publishing.</p>
+          <Button onClick={() => go("post")}>Create vacancy</Button>
+        </div>
+      </main>
+      <BottomNav active="profile" navigate={go} />
+    </div>
+  );
+}
+
+function MissingListingScreen({ go }: { go: (screen: Screen) => void }) {
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go("results")} action={<Avatar />} />
+      <main className="empty-page content-with-nav">
+        <span className="section-kicker">Listing unavailable</span>
+        <h1>This room is no longer available</h1>
+        <p>It may have been filled, paused or withdrawn by the household.</p>
+        <Button onClick={() => go("results")}>Back to live rooms</Button>
+      </main>
+      <BottomNav active="search" navigate={go} />
+    </div>
+  );
+}
+
+function DashboardScreen({
+  go,
+  onError,
+  listing,
+  metrics,
+  interests,
+  openInterest,
+  onEdit,
+  onChanged,
+  extras,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  listing: ListingData;
+  metrics: BootstrapData["dashboard"];
+  interests: PilotInterest[];
+  openInterest: (interestId: string) => void;
+  onEdit: () => void;
+  onChanged: () => Promise<void>;
+  extras: MoveInExtra[];
+}) {
+  const [paused, setPaused] = useState(listing.status === "paused");
+  const [extraTitle, setExtraTitle] = useState("");
+  const [extraPrice, setExtraPrice] = useState("");
+  const [extraCondition, setExtraCondition] = useState<MoveInExtra["condition"]>("good");
+  async function setListingStatus(status: "live" | "paused" | "filled" | "withdrawn") {
+    try {
+      await apiAction({
+        action: "listing.status",
+        actorId: "demo-poster",
+        listingId: listing.id,
+        status,
+      });
+      setPaused(status === "paused");
+      await onChanged();
+      if (status === "filled") go("welcome");
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not update the listing.");
+    }
+  }
+  async function addExtra() {
+    try {
+      const rupees = Number(extraPrice.replace(/[^\d]/g, ""));
+      await apiAction({
+        action: "extra.create",
+        actorId: "demo-poster",
+        listingId: listing.id,
+        title: extraTitle,
+        description: "Available for the incoming resident",
+        condition: extraCondition,
+        pricePaise: rupees * 100,
+      });
+      setExtraTitle("");
+      setExtraPrice("");
+      await onChanged();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not add this item.");
+    }
+  }
+  async function updateExtraStatus(
+    extraId: string,
+    status: "available" | "sold" | "withdrawn",
+  ) {
+    try {
+      await apiAction({ action: "extra.status", actorId: "demo-poster", extraId, status });
+      await onChanged();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not update this item.");
+    }
+  }
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader action={<Avatar />} />
+      <main className="dashboard-page content-with-nav">
+        <span className="section-kicker">Your listing</span>
+        <h1>Your vacancy</h1>
+        <article className="dashboard-hero">
+          <ListingVisual listing={listing} width={353} height={170} />
+          <div><strong>{listing.title}</strong><small>{paused ? "Paused" : listing.status} · {listing.confirmed}</small></div>
+        </article>
+        <div className="metrics-row">
+          <div><strong>{metrics.views}</strong><small>Views</small></div>
+          <div><strong>{metrics.interests}</strong><small>Interests</small></div>
+          <div><strong>{metrics.visits}</strong><small>Visits proposed</small></div>
+        </div>
+        <Notice icon={<Clock size={18} />} title="Keep availability current" body="Listings stay visible when you reconfirm each week." />
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await apiAction({
+                action: "listing.reconfirm",
+                actorId: "demo-poster",
+                listingId: listing.id,
+              });
+              await onChanged();
+            } catch (error) {
+              onError(error instanceof Error ? error.message : "Could not reconfirm the listing.");
+            }
+          }}
+        >
+          Reconfirm availability
+        </Button>
+        <section className="extras-manager">
+          <div className="section-title-row"><h2>Move-in extras</h2><span>{extras.length} items</span></div>
+          <p>Offer furniture or appliances directly to the person moving in.</p>
+          <div className="extras-form">
+            <input value={extraTitle} onChange={(event) => setExtraTitle(event.target.value)} placeholder="Item, for example study desk" />
+            <input value={extraPrice} onChange={(event) => setExtraPrice(event.target.value)} inputMode="numeric" placeholder="Price in ₹" />
+            <select value={extraCondition} onChange={(event) => setExtraCondition(event.target.value as MoveInExtra["condition"])}>
+              <option value="new">New</option>
+              <option value="like_new">Like new</option>
+              <option value="good">Good</option>
+              <option value="fair">Fair</option>
+            </select>
+            <Button disabled={extraTitle.trim().length < 3 || Number(extraPrice.replace(/[^\d]/g, "")) < 100} onClick={() => void addExtra()}>
+              <Plus size={16} /> Add item
+            </Button>
+          </div>
+          <div className="extras-list">
+            {extras.length === 0 && <small>No extras added yet.</small>}
+            {extras.map((extra) => (
+              <article key={extra.id}>
+                <div><strong>{extra.title}</strong><small>{money(extra.price_paise / 100)} · {extra.status}</small></div>
+                {extra.status === "reserved" ? (
+                  <button onClick={() => void updateExtraStatus(extra.id, "sold")}>Mark sold</button>
+                ) : extra.status === "sold" ? (
+                  <button onClick={() => void updateExtraStatus(extra.id, "available")}>Relist</button>
+                ) : (
+                  <button onClick={() => void updateExtraStatus(extra.id, "withdrawn")}>Remove</button>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+        <div className="section-title-row"><h2>Interested people</h2><span>{interests.length} total</span></div>
+        {interests.length ? (
+          <div className="interest-list">
+          {interests.map((interest) => (
+            <button className="interest-row" key={interest.id} onClick={() => openInterest(interest.id)}>
+              <span className="interest-person-icon"><User size={19} weight="duotone" /></span>
+              <div><strong>{interest.seeker_name ?? "Interested seeker"}</strong><small>{interest.workplace ?? "Profile details available"}</small></div>
+              <span>{interest.status.replaceAll("_", " ")}</span>
+              <CaretRight size={16} />
+            </button>
+          ))}
+          </div>
+        ) : (
+          <Notice icon={<Users size={18} />} title="No interest received yet" body="New seeker profiles will appear here after they send interest." tone="ivory" />
+        )}
+        <div className="dashboard-actions">
+          <Button variant="secondary" onClick={onEdit}><PencilSimple size={17} /> Edit listing</Button>
+          <Button variant="secondary" onClick={() => void setListingStatus(paused ? "live" : "paused")}>{paused ? "Resume listing" : "Pause listing"}</Button>
+          <Button variant="coral" onClick={() => void setListingStatus("filled")}>Mark as filled</Button>
+        </div>
+        <button className="withdraw-link" onClick={() => void setListingStatus("withdrawn")}>Withdraw listing</button>
+      </main>
+      <BottomNav active="profile" navigate={go} />
+    </div>
+  );
+}
+
+function InterestDetailScreen({
+  go,
+  onError,
+  interest,
+  onChanged,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  interest: PilotInterest;
+  onChanged: () => Promise<void>;
+}) {
+  async function updateStatus(status: "shortlisted" | "rejected" | "accepted") {
+    try {
+      await apiAction({
+        action: "interest.status",
+        actorId: "demo-poster",
+        interestId: interest.id,
+        status,
+      });
+      await onChanged();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not update this interest.");
+    }
+  }
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go("dashboard")} title={`${interest.seeker_name ?? "Seeker"}’s interest`} action={<DotsThree size={22} />} />
+      <main className="interest-detail-page">
+        <section className="profile-summary">
+          <Avatar size="large" />
+          <div><h1>{interest.seeker_name ?? "Ananya Rao"}</h1><p>{interest.workplace}</p><span><Sparkle size={13} /> Profile reviewed</span></div>
+        </section>
+        <div className="profile-facts">
+          <div><MapPin size={18} /><span>Location</span><strong>Bellandur, Bengaluru</strong></div>
+          <div><Wallet size={18} /><span>Budget</span><strong>{money(interest.budget_paise / 100)}</strong></div>
+          <div><CalendarBlank size={18} /><span>Move-in date</span><strong>{interest.move_in}</strong></div>
+          <div><Buildings size={18} /><span>Work location</span><strong>{interest.workplace}</strong></div>
+        </div>
+        <Notice icon={<Warning size={18} />} title="Preference difference" body="Ananya prefers quiet evenings. Your home is social on some weekends." tone="coral" />
+        <section className="about-card"><h2>Intro note</h2><p>“{interest.message}”</p></section>
+        <div className="chip-grid">
+          <Chip selected={interest.status === "shortlisted"} onClick={() => void updateStatus("shortlisted")}>Shortlist</Chip>
+          <Chip selected={interest.status === "accepted"} onClick={() => void updateStatus("accepted")}>Accept</Chip>
+          <Chip selected={interest.status === "rejected"} onClick={() => void updateStatus("rejected")}>Decline</Chip>
+        </div>
+        <div className="verification-row"><CheckCircle size={19} weight="fill" /><span>Phone verified</span><CheckCircle size={19} weight="fill" /><span>Workplace confirmed</span></div>
+        <div className="sticky-action-bar">
+          <Button variant="secondary" onClick={() => go("chat")}>Message</Button>
+          <Button
+            onClick={async () => {
+              try {
+                await apiAction({
+                  action: "visit.propose",
+                  actorId: "demo-poster",
+                  interestId: interest.id,
+                  startsAt: Date.now() + 3 * 24 * 60 * 60 * 1000,
+                });
+                await onChanged();
+                go("chat");
+              } catch (error) {
+                onError(error instanceof Error ? error.message : "Could not propose the visit.");
+              }
+            }}
+          >
+            Propose a visit
+          </Button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function SavedScreen({
+  go,
+  listings,
+  savedIds,
+  openListing,
+}: {
+  go: (screen: Screen) => void;
+  listings: ListingData[];
+  savedIds: string[];
+  openListing: (listingId: string) => void;
+}) {
+  const savedListings = listings.filter((listing) => savedIds.includes(listing.id));
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="saved-page content-with-nav">
+        <span className="section-kicker">Your shortlist</span>
+        <h1>Saved for later</h1>
+        {savedListings.length ? (
+          <div className="saved-list">
+            {savedListings.map((match, index) => (
+              <button className="saved-card" key={match.id} onClick={() => openListing(match.id)}>
+                <ListingVisual listing={match} index={index} width={353} height={130} />
+                <Heart size={18} weight="fill" />
+                <div><strong>{match.title}</strong><span>{money(match.effective)} total / month</span>{match.fit > 0 && <small>{match.fit}% fit</small>}</div>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="dark-empty"><Heart size={36} /><h2>No saved rooms yet</h2><p>Tap the heart on a room to keep it here.</p><Button onClick={() => go("results")}>Explore rooms</Button></div>
+        )}
+        <Button variant="dark" onClick={() => go("results")}>Compare {savedListings.length || 0} homes</Button>
+      </main>
+      <BottomNav active="saved" navigate={go} />
+    </div>
+  );
+}
+
+function ProfileScreen({
+  go,
+  profile,
+  settings,
+  notifications,
+  unreadCount,
+  onError,
+  onChanged,
+}: {
+  go: (screen: Screen) => void;
+  profile?: PilotProfile;
+  settings: PilotSettings;
+  notifications: PilotNotification[];
+  unreadCount: number;
+  onError: (message: string) => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [panel, setPanel] = useState<"preferences" | "privacy" | "alerts" | "legal" | null>(null);
+  const [preferences, setPreferences] = useState(settings.preferences);
+  const [alerts, setAlerts] = useState(settings.alerts);
+  const [privacy, setPrivacy] = useState(settings.privacy);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deviceAlertState, setDeviceAlertState] = useState(
+    typeof Notification === "undefined" ? "unsupported" : Notification.permission,
+  );
+
+  async function enableDeviceAlerts() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+      setDeviceAlertState("unsupported");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    setDeviceAlertState(permission);
+    if (permission === "granted") {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification("NestLoop alerts enabled", {
+        body: "New messages, visits and listing reminders can now appear on this device.",
+        icon: "/icon-192.png",
+        tag: "nestloop-alerts-enabled",
+      });
+    }
+  }
+
+  async function saveSettings(acceptTerms = false) {
+    try {
+      await apiAction({
+        action: "profile.settings",
+        actorId: "demo-seeker",
+        preferences,
+        alerts,
+        privacy,
+        acceptTerms,
+      });
+      await onChanged();
+      setPanel(null);
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Could not save settings.");
+    }
+  }
+
+  return (
+    <div className="screen botanical-screen">
+      <ScreenHeader dark action={<Avatar />} />
+      <main className="profile-page content-with-nav">
+        <span className="section-kicker">Account</span>
+        <h1>Profile & settings</h1>
+        <section className="profile-hero">
+          <Avatar size="large" />
+          <div>
+            <strong>{profile?.display_name ?? "Your profile"}</strong>
+            <small>{hasCompleteProfile(profile) ? "Ready to share with households" : "Add the missing details before sending interest"}</small>
+            <span>{profile?.workplace ? `Works or studies near ${profile.workplace}` : "Workplace or college not added"}</span>
+          </div>
+        </section>
+        <div className="compact-stats">
+          <div><Buildings size={17} /><small>Move-in</small><strong>{profile?.move_in ?? "Not added"}</strong></div>
+          <div><Users size={17} /><small>Preference</small><strong>{preferences[0] ?? "Not added"}</strong></div>
+          <div><Wallet size={17} /><small>Budget</small><strong>{profile?.budget_paise ? money(profile.budget_paise / 100) : "Not added"}</strong></div>
+        </div>
+        <span className="settings-group-label">Profile</span>
+        <div className="profile-rows">
+          <button onClick={() => go("profile-setup")}><User size={19} /><span><strong>Personal details</strong><small>{profile?.bio ?? "Introduce yourself to households"}</small></span><CaretRight size={17} /></button>
+          <button onClick={() => setPanel("preferences")}><Buildings size={19} /><span><strong>Home preferences</strong><small>{preferences.length ? preferences.join(" · ") : "Set your household preferences"}</small></span><CaretRight size={17} /></button>
+        </div>
+        <span className="settings-group-label">Settings</span>
+        <div className="profile-rows">
+          <button onClick={() => setPanel("alerts")}><Bell size={19} /><span><strong>Notifications</strong><small>{unreadCount ? `${unreadCount} unread` : "Messages, visits and listing updates"}</small></span><CaretRight size={17} /></button>
+          <button onClick={() => setPanel("privacy")}><ShieldCheck size={19} /><span><strong>Privacy</strong><small>Profile visibility and workplace precision</small></span><CaretRight size={17} /></button>
+          <button onClick={() => setPanel("legal")}><ListChecks size={19} /><span><strong>Safety, terms & account</strong><small>Safety information and account removal</small></span><CaretRight size={17} /></button>
+        </div>
+        {!hasCompleteProfile(profile) && <Button variant="dark" onClick={() => go("profile-setup")}>Complete profile</Button>}
+      </main>
+      <BottomNav active="profile" navigate={go} />
+      {panel && (
+        <div className="sheet-scrim" onClick={() => setPanel(null)}>
+          <section className="bottom-sheet settings-sheet" role="dialog" aria-modal="true" aria-label={`${panel} settings`} onClick={(event) => event.stopPropagation()}>
+            <div className="sheet-handle" />
+            <div className="sheet-title-row">
+              <h2>{panel === "legal" ? "Safety, terms & account" : panel === "alerts" ? "Notifications" : `${panel[0].toUpperCase()}${panel.slice(1)}`}</h2>
+              <button className="icon-button" onClick={() => setPanel(null)} aria-label="Close settings"><X size={18} /></button>
+            </div>
+            {panel === "preferences" && (
+              <div className="chip-grid">
+                {["Quiet evenings", "Social weekends", "Non-smoking", "Shared cleaning", "Early mornings"].map((item) => (
+                  <Chip
+                    key={item}
+                    selected={preferences.includes(item)}
+                    onClick={() => setPreferences((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}
+                  >
+                    {item}
+                  </Chip>
+                ))}
+              </div>
+            )}
+            {panel === "alerts" && (
+              <>
+                <button className="device-alert-button" onClick={() => void enableDeviceAlerts()}>
+                  <Bell size={17} weight="duotone" />
+                  <span>
+                    <strong>Device notifications</strong>
+                    <small>
+                      {deviceAlertState === "granted"
+                        ? "Enabled on this device"
+                        : deviceAlertState === "denied"
+                          ? "Blocked in browser settings"
+                          : deviceAlertState === "unsupported"
+                            ? "Not supported by this browser"
+                            : "Tap to enable"}
+                    </small>
+                  </span>
+                </button>
+                {Object.entries(alerts).map(([key, value]) => (
+                  <label className="toggle-row" key={key}>
+                    <span>{key === "listingFreshness" ? "Listing freshness" : `${key[0].toUpperCase()}${key.slice(1)}`}</span>
+                    <input type="checkbox" checked={value} onChange={() => setAlerts({ ...alerts, [key]: !value })} />
+                  </label>
+                ))}
+                <div className="notification-heading">
+                  <span className="micro-label">Recent activity</span>
+                  {unreadCount > 0 && (
+                    <button
+                      className="text-link dark-link"
+                      onClick={async () => {
+                        await apiAction({ action: "notification.read-all", actorId: "demo-seeker" });
+                        await onChanged();
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <div className="notification-list">
+                  {notifications.slice(0, 4).map((notification) => (
+                    <article className={cx("notification-item", !notification.read_at && "unread")} key={notification.id}>
+                      <Bell size={17} weight={notification.read_at ? "regular" : "fill"} />
+                      <div><strong>{notification.title}</strong><small>{notification.body}</small></div>
+                    </article>
+                  ))}
+                  {notifications.length === 0 && <p className="notification-empty">No recent activity.</p>}
+                </div>
+              </>
+            )}
+            {panel === "privacy" && (
+              <>
+                <label className="toggle-row"><span>Allow profile discovery after interest</span><input type="checkbox" checked={privacy.profileDiscoverable} onChange={() => setPrivacy({ ...privacy, profileDiscoverable: !privacy.profileDiscoverable })} /></label>
+                <label className="toggle-row"><span>Show precise workplace</span><input type="checkbox" checked={privacy.preciseWorkplace} onChange={() => setPrivacy({ ...privacy, preciseWorkplace: !privacy.preciseWorkplace })} /></label>
+                <Notice icon={<Lock size={18} />} title="Exact home addresses stay private" body="Addresses are revealed only after both people confirm a visit." />
+              </>
+            )}
+            {panel === "legal" && (
+              <>
+                <section className="about-card">
+                  <h2>Pilot terms</h2>
+                  <p>NestLoop is for adults arranging rooms in occupied homes. Payments, deposits, and identity checks happen outside the pilot.</p>
+                </section>
+                <section className="about-card">
+                  <h2>Privacy</h2>
+                  <p>Contact details and precise addresses remain private. Reports are visible only to the operations team.</p>
+                </section>
+                <label className="field-label">Type DELETE to remove your pilot account</label>
+                <input className="settings-input" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
+                <Button
+                  variant="coral"
+                  disabled={deleteConfirmation !== "DELETE"}
+                  onClick={async () => {
+                    try {
+                      await apiAction({
+                        action: "account.delete",
+                        actorId: "demo-seeker",
+                        confirmation: deleteConfirmation,
+                      });
+                      go("welcome");
+                    } catch (error) {
+                      onError(error instanceof Error ? error.message : "Could not delete the account.");
+                    }
+                  }}
+                >
+                  Delete account
+                </Button>
+              </>
+            )}
+            {panel !== "legal" && <Button onClick={() => void saveSettings()}>Save settings</Button>}
+            {panel === "legal" && <Button variant="secondary" onClick={() => void saveSettings(true)}>Accept pilot terms</Button>}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportScreen({
+  go,
+  onError,
+  subjectMessageId,
+  actorId,
+  blockedUserId,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  subjectMessageId: string;
+  actorId: string;
+  blockedUserId: string;
+}) {
+  const [reason, setReason] = useState("Asked for money before a visit");
+  const [details, setDetails] = useState("");
+  const reasons = [
+    "Asked for money before a visit",
+    "The listing is no longer available",
+    "The person is using fake details",
+    "I’m being pressured or harassed",
+    "Something else",
+  ];
+  return (
+    <div className="screen ivory-screen">
+      <ScreenHeader onBack={() => go("chat")} title="Report to NestLoop" action={false} />
+      <main className="report-page">
+        <Notice icon={<ShieldCheck size={18} />} title="Private report" body="NestLoop will attach this report to the current conversation for review." tone="ivory" />
+        <h1>Report or block</h1>
+        <p>Tell us what happened. The other person will not see your report.</p>
+        <div className="reason-list">
+          {reasons.map((item) => <label key={item}><input type="radio" checked={reason === item} onChange={() => setReason(item)} /><span>{item}</span></label>)}
+        </div>
+        <textarea className="form-textarea" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="Add anything that may help us review this…" />
+        <Button
+          variant="coral"
+          onClick={async () => {
+            try {
+              await apiAction({
+                action: "report.create",
+                actorId,
+                subjectType: "message",
+                subjectId: subjectMessageId,
+                category: reason.toLowerCase().replaceAll(" ", "_"),
+                description: details,
+              });
+              go("chat");
+            } catch (error) {
+              onError(error instanceof Error ? error.message : "Could not submit the report.");
+            }
+          }}
+        >
+          Report conversation
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await apiAction({
+                action: "user.block",
+                actorId,
+                blockedUserId,
+              });
+              go("inbox");
+            } catch (error) {
+              onError(error instanceof Error ? error.message : "Could not block the user.");
+            }
+          }}
+        >
+          Block user
+        </Button>
+      </main>
+    </div>
+  );
+}
+
+function AdminScreen({
+  go,
+  onError,
+  report,
+  onChanged,
+}: {
+  go: (screen: Screen) => void;
+  onError: (message: string) => void;
+  report?: PilotReport;
+  onChanged: () => Promise<void>;
+}) {
+  const [resolved, setResolved] = useState(report?.status === "actioned" || report?.status === "closed");
+  const [action, setAction] = useState<"none" | "hide_listing" | "suspend" | "dismiss">("none");
+  const [resolution, setResolution] = useState("");
+  if (!report) {
+    return (
+      <div className="screen admin-screen">
+        <ScreenHeader onBack={() => go("welcome")} title="NestLoop operations" />
+        <main className="admin-page">
+          <span className="section-kicker">Moderation queue</span>
+          <h1>No open reports</h1>
+          <Notice
+            icon={<ShieldCheck size={19} />}
+            title="The moderation queue is clear"
+            body="Real user reports will appear here with their listing or conversation context."
+            tone="moss"
+          />
+        </main>
+      </div>
+    );
+  }
+  return (
+    <div className="screen admin-screen">
+      <ScreenHeader onBack={() => go("welcome")} title="NestLoop operations" action={<span className="case-status">{resolved ? "Resolved" : "Open"}</span>} />
+      <main className="admin-page">
+        <span className="section-kicker">Moderation queue</span>
+        <h1>Case #{report.id.slice(0, 8).toUpperCase()}</h1>
+        <article className="reported-card">
+          <Warning size={28} aria-hidden="true" />
+          <div><small>Reported item</small><strong>{report.subject_type.replaceAll("_", " ")}</strong><span>Reference {report.subject_id.slice(0, 8)}</span></div>
+        </article>
+        <Notice icon={<Warning size={19} />} title={report.category.replaceAll("_", " ")} body={report.description ?? "No additional description was supplied."} tone="coral" />
+        <section className="audit-card">
+          <h2>Account context</h2>
+          <div><span>Poster reports</span><strong>0 previous</strong></div>
+          <div><span>Listing confirmations</span><strong>3 on time</strong></div>
+          <div><span>Account age</span><strong>11 months</strong></div>
+        </section>
+        <section className="audit-card">
+          <h2>Audit history</h2>
+          <div><span>Case opened by system</span><strong>28 min ago</strong></div>
+          <div><span>Triage started by Ananya</span><strong>Now</strong></div>
+        </section>
+        <label className="field-label">Choose an action and reason</label>
+        <div className="admin-actions">
+          <Chip selected={action === "none"} onClick={() => setAction("none")}>No action</Chip>
+          <Chip selected={action === "hide_listing"} onClick={() => setAction("hide_listing")}>Hide listing</Chip>
+          <Chip selected={action === "suspend"} onClick={() => setAction("suspend")}>Suspend account</Chip>
+          <Chip selected={action === "dismiss"} onClick={() => setAction("dismiss")}>Dismiss report</Chip>
+        </div>
+        <textarea className="form-textarea" value={resolution} onChange={(event) => setResolution(event.target.value)} />
+        <Button
+          variant="coral"
+          onClick={async () => {
+            try {
+              await apiAction({
+                action: "report.resolve",
+                actorId: "demo-admin",
+                reportId: report.id,
+                status: action === "dismiss" ? "dismissed" : "actioned",
+                accountAction: action,
+                resolution,
+              });
+              setResolved(true);
+              await onChanged();
+            } catch (error) {
+              onError(error instanceof Error ? error.message : "Could not record the moderation action.");
+            }
+          }}
+        >
+          {resolved ? "Resolution recorded" : "Record action"}
+        </Button>
+      </main>
+    </div>
+  );
 }
 
 export function NestLoopApp() {
-  const [view, setView] = useState<View>("discover");
-  const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Listing | null>(null);
-  const [saved, setSaved] = useState<number[]>([2]);
-  const [showInterest, setShowInterest] = useState(false);
-  const [interestSent, setInterestSent] = useState(false);
-  const [compiled, setCompiled] = useState(false);
-  const [published, setPublished] = useState(false);
-  const [messages, setMessages] = useState(initialMessages);
-  const [message, setMessage] = useState("");
-  const [filled, setFilled] = useState(false);
+  const [screen, setScreen] = useState<Screen>("welcome");
+  const [journey, setJourney] = useState<Journey>("seeker");
+  const [prompt, setPrompt] = useState(searchPrompt);
+  const [searchInterpretation, setSearchInterpretation] =
+    useState<SearchInterpretation | null>(null);
+  const [selectedCommute, setSelectedCommute] = useState<
+    CommuteResult | undefined
+  >();
+  const [selectedFit, setSelectedFit] = useState<number | undefined>();
+  const [saved, setSaved] = useState(false);
   const [toast, setToast] = useState("");
+  const [data, setData] = useState<BootstrapData | null>(null);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [selectedListingId, setSelectedListingId] = useState("");
+  const [authDestination, setAuthDestination] = useState<Screen>("results");
+  const [selectedInterestId, setSelectedInterestId] = useState("");
+  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
+  const [listingVideoUrl, setListingVideoUrl] = useState("");
+  const [listingBasics, setListingBasics] = useState<ListingBasics>({
+    locality: "",
+    roomType: "A private room",
+    availableFrom: "",
+    posterRelationship: "Current household member",
+  });
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [vacancyPost, setVacancyPost] = useState("");
+  const [listingDraft, setListingDraft] = useState<ListingDraft | null>(null);
+  const notificationBaseline = useRef<{ actorId: string; ids: Set<string> } | null>(null);
+  const activityCursor = useRef<Record<string, number>>({});
+  const actorId =
+    journey === "poster"
+      ? "demo-poster"
+      : journey === "operations"
+        ? "demo-admin"
+        : "demo-seeker";
+
+  const go = useMemo(
+    () => (next: Screen) => {
+      setScreen(next);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    },
+    [],
+  );
+
+  function notify(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2200);
+  }
+
+  function startJourney(nextJourney: Journey, initialScreen?: Screen) {
+    setJourney(nextJourney);
+    if (initialScreen === "auth") setAuthDestination("results");
+    go(initialScreen ?? (nextJourney === "seeker" ? "search" : nextJourney === "poster" ? "post" : "admin"));
+  }
+
+  function beginInterest() {
+    if (hasCompleteProfile(data?.profile)) {
+      go("interest");
+      return;
+    }
+    setAuthDestination("profile-setup");
+    go("auth");
+  }
+
+  async function refreshData(targetActorId = actorId, quiet = false) {
+    if (!quiet) setDataLoading(true);
+    try {
+      const result = await apiBootstrap(targetActorId);
+      setData(result);
+      if (result.saved.length) setSaved(result.saved.includes(selectedListingId));
+    } catch (error) {
+      if (!quiet) {
+        notify(error instanceof Error ? error.message : "Could not refresh NestLoop.");
+      }
+    } finally {
+      if (!quiet) setDataLoading(false);
+    }
+  }
 
   useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
-    }
+    if (!("serviceWorker" in navigator)) return;
+    void navigator.serviceWorker.register("/sw.js");
   }, []);
 
-  const filteredListings = useMemo(() => {
-    const normalized = query.toLowerCase().trim();
-    if (!normalized) return listings;
-    return listings.filter((listing) =>
-      [
-        listing.area,
-        listing.title,
-        listing.room,
-        listing.bath,
-        listing.balcony,
-        listing.household,
-        listing.tags.join(" "),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalized),
-    );
-  }, [query]);
-
-  function navigate(next: View) {
-    setSelected(null);
-    setShowInterest(false);
-    setView(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  function flash(text: string) {
-    setToast(text);
-    window.setTimeout(() => setToast(""), 2600);
-  }
-
-  function submitMessage(event: FormEvent) {
-    event.preventDefault();
-    const clean = message.trim();
-    if (!clean) return;
-    setMessages((current) => [
-      ...current,
-      { mine: true, text: clean, time: "Now" },
-    ]);
-    void persistPilotAction({ action: "message", body: clean });
-    setMessage("");
-  }
-
-  return (
-    <div className="app-shell">
-      <header className="site-header">
-        <button className="brand" onClick={() => navigate("discover")}>
-          <span className="brand-mark" aria-hidden="true">
-            n
-          </span>
-          <span>NestLoop</span>
-        </button>
-        <nav className="main-nav" aria-label="Primary navigation">
-          {[
-            ["discover", "Find a room"],
-            ["post", "Post a vacancy"],
-            ["inbox", "Inbox"],
-            ["dashboard", "My listing"],
-          ].map(([key, label]) => (
-            <button
-              className={view === key ? "nav-link active" : "nav-link"}
-              key={key}
-              onClick={() => navigate(key as View)}
-            >
-              {label}
-              {key === "inbox" && <span className="notification-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="header-actions">
-          <span className="pilot-pill">Bellandur pilot · 18+</span>
-          <button className="avatar" onClick={() => navigate("dashboard")}>
-            RK
-          </button>
-        </div>
-      </header>
-
-      <main>
-        {view === "discover" && !selected && (
-          <Discover
-            query={query}
-            setQuery={setQuery}
-            results={filteredListings}
-            saved={saved}
-            onSave={(id) =>
-              setSaved((current) =>
-                current.includes(id)
-                  ? current.filter((item) => item !== id)
-                  : [...current, id],
-              )
-            }
-            onOpen={setSelected}
-            onPost={() => navigate("post")}
-          />
-        )}
-
-        {view === "discover" && selected && (
-          <ListingDetail
-            listing={selected}
-            saved={saved.includes(selected.id)}
-            onBack={() => setSelected(null)}
-            onSave={() =>
-              setSaved((current) =>
-                current.includes(selected.id)
-                  ? current.filter((item) => item !== selected.id)
-                  : [...current, selected.id],
-              )
-            }
-            onInterest={() => setShowInterest(true)}
-          />
-        )}
-
-        {view === "post" && (
-          <PostVacancy
-            compiled={compiled}
-            published={published}
-            onCompile={() => setCompiled(true)}
-            onPublish={() => {
-              setPublished(true);
-              void persistPilotAction({
-                action: "publish",
-                title: "Sunlit room with a private balcony",
-              });
-              flash("Vacancy published — your share link is ready.");
-            }}
-            onDashboard={() => navigate("dashboard")}
-          />
-        )}
-
-        {view === "inbox" && (
-          <Inbox
-            messages={messages}
-            message={message}
-            setMessage={setMessage}
-            onSubmit={submitMessage}
-            onWhatsApp={() =>
-              flash("WhatsApp handoff requested. Contact stays private until accepted.")
-            }
-            onVisit={() => flash("Visit proposed for Saturday at 11:30 AM.")}
-          />
-        )}
-
-        {view === "dashboard" && (
-          <Dashboard
-            filled={filled}
-            onFilled={() => {
-              setFilled(true);
-              void persistPilotAction({
-                action: "filled",
-                listingId: "demo-listing",
-              });
-              flash("Listing closed and removed from discovery.");
-            }}
-            onInbox={() => navigate("inbox")}
-            onAdmin={() => navigate("admin")}
-          />
-        )}
-
-        {view === "admin" && <Admin onBack={() => navigate("dashboard")} />}
-      </main>
-
-      {showInterest && selected && (
-        <InterestSheet
-          listing={selected}
-          sent={interestSent}
-          onClose={() => setShowInterest(false)}
-            onSubmit={() => {
-              setInterestSent(true);
-              void persistPilotAction({
-                action: "interest",
-                listingId: `listing-${selected.id}`,
-              });
-            }}
-          onInbox={() => {
-            setShowInterest(false);
-            navigate("inbox");
-          }}
-        />
-      )}
-
-      {toast && (
-        <div className="toast" role="status">
-          <span>✓</span> {toast}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Discover({
-  query,
-  setQuery,
-  results,
-  saved,
-  onSave,
-  onOpen,
-  onPost,
-}: {
-  query: string;
-  setQuery: (value: string) => void;
-  results: Listing[];
-  saved: number[];
-  onSave: (id: number) => void;
-  onOpen: (listing: Listing) => void;
-  onPost: () => void;
-}) {
-  return (
-    <>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">Rooms inside real, running homes</span>
-          <h1>Find the room.<br />Understand the home.</h1>
-          <p>
-            Search the space, the people, and the true monthly cost—before
-            spending your Saturday on visits.
-          </p>
-          <div className="smart-search">
-            <span aria-hidden="true">⌕</span>
-            <input
-              aria-label="Search rooms"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Try “private balcony under ₹22k near Ecoworld”"
-            />
-            <button>Search</button>
-          </div>
-          <div className="quick-searches">
-            <span>Popular:</span>
-            {["Private bathroom", "Under ₹20k", "Quiet home", "Near Ecoworld"].map(
-              (item) => (
-                <button key={item} onClick={() => setQuery(item)}>
-                  {item}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        <div className="hero-orbit" aria-hidden="true">
-          <div className="orbit-ring ring-one" />
-          <div className="orbit-ring ring-two" />
-          <div className="orbit-home">
-            <span className="home-roof" />
-            <span className="home-window one" />
-            <span className="home-window two" />
-            <span className="home-door" />
-          </div>
-          <div className="orbit-person person-one">A</div>
-          <div className="orbit-person person-two">N</div>
-          <div className="orbit-person person-three">R</div>
-          <div className="orbit-note">94% household fit</div>
-        </div>
-      </section>
-
-      <section className="trust-strip">
-        <div><strong>Live, not stale</strong><span>Every vacancy reconfirmed weekly</span></div>
-        <div><strong>True monthly cost</strong><span>Rent, maintenance and shared help</span></div>
-        <div><strong>Household context</strong><span>Know routines and rules early</span></div>
-      </section>
-
-      <section className="discover-section">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow dark">Bellandur loop</span>
-            <h2>Homes you can actually picture yourself in</h2>
-            <p>{results.length} current vacancies · updated today</p>
-          </div>
-          <div className="filter-row">
-            <button className="filter active">Best fit</button>
-            <button className="filter">≤ ₹22k</button>
-            <button className="filter">Private bath</button>
-            <button className="filter">More filters <span>＋</span></button>
-          </div>
-        </div>
-
-        <div className="listing-grid">
-          {results.map((listing) => (
-            <ListingCard
-              key={listing.id}
-              listing={listing}
-              saved={saved.includes(listing.id)}
-              onSave={() => onSave(listing.id)}
-              onOpen={() => onOpen(listing)}
-            />
-          ))}
-        </div>
-
-        {results.length === 0 && (
-          <div className="empty-state">
-            <span>⌕</span>
-            <h3>No exact matches yet</h3>
-            <p>Try a locality or a simpler household preference.</p>
-            <button className="primary-button" onClick={() => setQuery("")}>
-              Clear search
-            </button>
-          </div>
-        )}
-      </section>
-
-      <section className="poster-callout">
-        <div>
-          <span className="eyebrow">Leaving your shared home?</span>
-          <h2>Fill the room without filling your inbox with noise.</h2>
-          <p>
-            Paste your existing post. NestLoop structures the details, totals
-            the real cost, and helps your household review genuinely interested people.
-          </p>
-        </div>
-        <button onClick={onPost}>Create a vacancy <span>→</span></button>
-      </section>
-    </>
-  );
-}
-
-function ListingCard({
-  listing,
-  saved,
-  onSave,
-  onOpen,
-}: {
-  listing: Listing;
-  saved: boolean;
-  onSave: () => void;
-  onOpen: () => void;
-}) {
-  return (
-    <article className="listing-card">
-      <button className={`listing-scene ${listing.scene}`} onClick={onOpen}>
-        <span className="scene-wall" />
-        <span className="scene-window" />
-        <span className="scene-bed" />
-        <span className="scene-rug" />
-        <span className="fit-badge">{listing.fit}% fit</span>
-        <span className="fresh-badge">● {listing.confirmed}</span>
-      </button>
-      <button
-        className={saved ? "save-button saved" : "save-button"}
-        onClick={onSave}
-        aria-label={saved ? "Remove saved listing" : "Save listing"}
-      >
-        {saved ? "♥" : "♡"}
-      </button>
-      <button className="card-body" onClick={onOpen}>
-        <span className="listing-area">{listing.area}</span>
-        <h3>{listing.title}</h3>
-        <div className="price-line">
-          <strong>{rupees(listing.effective)}</strong><span>/ month total</span>
-        </div>
-        <p className="rent-note">{rupees(listing.rent)} room rent</p>
-        <div className="feature-line">
-          <span>{listing.bath}</span><span>{listing.balcony}</span>
-        </div>
-        <div className="household-line">
-          <div className="mini-avatars"><i>R</i><i>M</i></div>
-          <span>{listing.household}</span>
-        </div>
-        <div className="card-footer">
-          <span>{listing.commute}</span>
-          <strong>Move in {listing.moveIn}</strong>
-        </div>
-      </button>
-    </article>
-  );
-}
-
-function ListingDetail({
-  listing,
-  saved,
-  onBack,
-  onSave,
-  onInterest,
-}: {
-  listing: Listing;
-  saved: boolean;
-  onBack: () => void;
-  onSave: () => void;
-  onInterest: () => void;
-}) {
-  return (
-    <section className="detail-page">
-      <button className="back-button" onClick={onBack}>← Back to rooms</button>
-      <div className="detail-gallery">
-        <div className={`detail-main-scene ${listing.scene}`}>
-          <span className="scene-wall" /><span className="scene-window" />
-          <span className="scene-bed" /><span className="scene-rug" />
-          <span className="photo-label">Room · poster confirmed</span>
-        </div>
-        <div className="detail-side-scenes">
-          <div className="mini-scene kitchen"><span>Shared kitchen</span></div>
-          <div className="mini-scene balcony"><span>Private balcony</span></div>
-        </div>
-      </div>
-      <div className="detail-layout">
-        <div className="detail-content">
-          <span className="eyebrow dark">{listing.area}</span>
-          <h1>{listing.title}</h1>
-          <div className="detail-meta">
-            <span>● {listing.confirmed}</span><span>{listing.fit}% household fit</span>
-            <span>{listing.commute}</span>
-          </div>
-          <p className="detail-intro">{listing.description}</p>
-
-          <div className="detail-section">
-            <h2>The room</h2>
-            <div className="fact-grid">
-              <Fact icon="▣" title={listing.room} text="Poster confirmed" />
-              <Fact icon="◫" title={listing.bath} text="Shown in media" />
-              <Fact icon="☀" title={listing.balcony} text="Private access confirmed" />
-              <Fact icon="↗" title="Good daylight" text="Poster claim · east facing" />
-            </div>
-          </div>
-
-          <div className="detail-section">
-            <h2>The household</h2>
-            <div className="household-profile">
-              <div className="large-avatars"><i>R</i><i>M</i></div>
-              <div>
-                <h3>Rhea & Meera</h3>
-                <p>Product designers · hybrid work · early-ish sleepers</p>
-              </div>
-              <span className="co-confirmed">✓ Co-occupant confirmed</span>
-            </div>
-            <div className="rule-tags">
-              {["Quiet after 11 PM", "Guests with a heads-up", "Non-smoking", "Shared Sunday reset"].map(
-                (tag) => <span key={tag}>{tag}</span>,
-              )}
-            </div>
-          </div>
-
-          <div className="detail-section">
-            <h2>What the month really costs</h2>
-            <div className="cost-table">
-              <div><span>Room rent</span><strong>{rupees(listing.rent)}</strong></div>
-              <div><span>Maintenance</span><strong>₹1,200</strong></div>
-              <div><span>Cook + maid share</span><strong>₹1,640</strong></div>
-              <div className="cost-total"><span>Effective monthly cost</span><strong>{rupees(listing.effective)}</strong></div>
-            </div>
-            <p className="cost-note">Electricity is usage-based and not included. Typical share: ₹700–900/month.</p>
-          </div>
-        </div>
-
-        <aside className="interest-card">
-          <div><strong>{rupees(listing.effective)}</strong><span>/ month total</span></div>
-          <p>{listing.deposit} deposit · move in {listing.moveIn}</p>
-          <div className="fit-summary">
-            <span>{listing.fit}%</span>
-            <div><strong>Strong household fit</strong><small>Based on 7 shared preferences</small></div>
-          </div>
-          <button className="primary-button wide" onClick={onInterest}>I’m interested</button>
-          <button className="secondary-button wide" onClick={onSave}>
-            {saved ? "♥ Saved" : "♡ Save for later"}
-          </button>
-          <small className="safety-note">Never transfer a deposit before visiting and reviewing written terms.</small>
-        </aside>
-      </div>
-    </section>
-  );
-}
-
-function Fact({ icon, title, text }: { icon: string; title: string; text: string }) {
-  return (
-    <div className="fact"><span>{icon}</span><div><strong>{title}</strong><small>{text}</small></div></div>
-  );
-}
-
-function InterestSheet({
-  listing,
-  sent,
-  onClose,
-  onSubmit,
-  onInbox,
-}: {
-  listing: Listing;
-  sent: boolean;
-  onClose: () => void;
-  onSubmit: () => void;
-  onInbox: () => void;
-}) {
-  return (
-    <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-label="Send interest to household">
-      <div className="interest-sheet">
-        <button className="sheet-close" onClick={onClose} aria-label="Close">×</button>
-        {!sent ? (
-          <>
-            <span className="eyebrow dark">One thoughtful introduction</span>
-            <h2>Interested in this room?</h2>
-            <p>Your profile is shared only with this household.</p>
-            <div className="interest-fit">
-              <strong>{listing.fit}% fit</strong>
-              <span>Move-in, budget and 5 household preferences align</span>
-            </div>
-            <label>Move-in date<input type="date" defaultValue="2026-08-03" /></label>
-            <label>Workplace / usual commute<input defaultValue="Ecoworld, Bellandur" /></label>
-            <label>Introduce yourself<textarea defaultValue="Hey! I’m Ananya, a product analyst working near Ecoworld. I keep weekdays quiet and enjoy cooking with flatmates on weekends." /></label>
-            <label className="check-row"><input type="checkbox" defaultChecked /> I confirm that I am 18 or older.</label>
-            <button className="primary-button wide" onClick={onSubmit}>Send interest</button>
-          </>
-        ) : (
-          <div className="success-state">
-            <span>✓</span>
-            <h2>Interest sent</h2>
-            <p>The household can reply in NestLoop. Your phone number stays private until you both choose to share it.</p>
-            <button className="primary-button wide" onClick={onInbox}>Open conversation</button>
-            <button className="secondary-button wide" onClick={onClose}>Keep browsing</button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function PostVacancy({
-  compiled,
-  published,
-  onCompile,
-  onPublish,
-  onDashboard,
-}: {
-  compiled: boolean;
-  published: boolean;
-  onCompile: () => void;
-  onPublish: () => void;
-  onDashboard: () => void;
-}) {
-  const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState<string[]>([]);
-
-  async function uploadMedia(event: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
-    if (!files.length) return;
-    setUploading(true);
-    const form = new FormData();
-    files.forEach((file) => form.append("files", file));
-    try {
-      const response = await fetch("/api/media", {
-        method: "POST",
-        body: form,
-      });
-      const data = (await response.json()) as {
-        uploaded?: Array<{ name: string }>;
+  useEffect(() => {
+    const unread = (data?.notifications ?? []).filter((item) => !item.read_at);
+    if (!notificationBaseline.current || notificationBaseline.current.actorId !== actorId) {
+      notificationBaseline.current = {
+        actorId,
+        ids: new Set(unread.map((item) => item.id)),
       };
-      setUploaded(data.uploaded?.map((item) => item.name) ?? []);
-    } finally {
-      setUploading(false);
+      return;
+    }
+    const priorIds = notificationBaseline.current.ids;
+    const fresh = unread.filter((item) => !priorIds.has(item.id));
+    notificationBaseline.current.ids = new Set(unread.map((item) => item.id));
+    if (
+      !fresh.length ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted"
+    ) return;
+    void navigator.serviceWorker.ready.then((registration) =>
+      Promise.all(
+        fresh.slice(0, 3).map((item) =>
+          registration.showNotification(item.title, {
+            body: item.body,
+            icon: "/icon-192.png",
+            tag: `nestloop-${item.id}`,
+            data: { url: "/" },
+          }),
+        ),
+      ),
+    );
+  }, [actorId, data?.notifications]);
+
+  useEffect(() => {
+    let active = true;
+    const loadFull = async () => {
+      try {
+        const result = await apiBootstrap(actorId);
+        if (!active) return;
+        setData(result);
+        setSaved(result.saved.includes(selectedListingId));
+        activityCursor.current[actorId] = Date.now();
+      } catch {
+        // Keep the last successfully loaded state during temporary network failures.
+      }
+    };
+    const loadActivity = async () => {
+      const since = activityCursor.current[actorId];
+      if (!since) return;
+      try {
+        const activity = await apiActivity(actorId, since);
+        if (!active) return;
+        activityCursor.current[actorId] = activity.serverTime;
+        setData((current) => {
+          if (!current) return current;
+          const messages = new Map(current.messages.map((message) => [message.id, message]));
+          for (const message of activity.messages) messages.set(message.id, message);
+          const notifications = new Map(current.notifications.map((item) => [item.id, item]));
+          for (const item of activity.notifications) notifications.set(item.id, item);
+          return {
+            ...current,
+            messages: [...messages.values()].sort((a, b) => a.created_at - b.created_at),
+            notifications: [...notifications.values()].sort((a, b) => b.created_at - a.created_at),
+          };
+        });
+      } catch {
+        // The next incremental or full refresh will retry.
+      }
+    };
+    void loadFull();
+    const activityInterval = window.setInterval(() => void loadActivity(), 5000);
+    const fullInterval = window.setInterval(() => void loadFull(), 30000);
+    return () => {
+      active = false;
+      window.clearInterval(activityInterval);
+      window.clearInterval(fullInterval);
+    };
+  }, [actorId, selectedListingId]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") !== "operations") return;
+    const timer = window.setTimeout(() => {
+      setJourney("operations");
+      setScreen("admin");
+      window.scrollTo({ top: 0 });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  async function parseSearch() {
+    try {
+      const result = await apiAction<{ interpreted: SearchInterpretation }>({
+        action: "search.parse",
+        actorId: "demo-seeker",
+        query: prompt,
+      });
+      setSearchInterpretation(result.interpreted);
+      go("parsing");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not understand the search.");
     }
   }
 
-  if (published) {
-    return (
-      <section className="publish-success">
-        <div className="success-loop">n</div>
-        <span className="eyebrow dark">Your vacancy is live</span>
-        <h1>One link. Every useful detail.</h1>
-        <p>Share it where people already search. Interested people and conversations return to NestLoop.</p>
-        <div className="share-link"><span>nestloop.in/r/green-glen-sunlit-room</span><button>Copy link</button></div>
-        <div className="share-actions"><button>Share on WhatsApp</button><button>Share to Facebook</button></div>
-        <button className="text-button" onClick={onDashboard}>Go to listing dashboard →</button>
-      </section>
-    );
+  async function createListingDraft() {
+    try {
+      const result = await apiAction<ListingDraft>({
+        action: "listing.draft",
+        actorId: "demo-poster",
+        sourceText: vacancyPost,
+        locality: listingBasics.locality,
+        availableFrom: listingBasics.availableFrom,
+        photos: uploadedPhotos,
+        videoUrl: listingVideoUrl || undefined,
+      });
+      setListingDraft(result);
+      setUploadedPhotos(result.draft.photos ?? uploadedPhotos);
+      go("draft");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not create the listing draft.");
+    }
+  }
+
+  async function recheckDraftEvidence(
+    photos: EvidencePhoto[],
+    confirmedClaimKeys: string[],
+  ) {
+    if (!listingDraft) return;
+    try {
+      const result = await apiAction<{ review: EvidenceReview }>({
+        action: "listing.evidence.recheck",
+        actorId: "demo-poster",
+        subjectType: "draft",
+        subjectId: listingDraft.id,
+        sourceText: vacancyPost,
+        facts: {
+          privateBath: listingDraft.draft.privateBath,
+          privateBalcony: listingDraft.draft.privateBalcony,
+          furnished: listingDraft.draft.furnished ?? true,
+        },
+        photos: photos.map((photo) => ({
+          id: photo.id,
+          url: photo.url,
+          ownerLabels: photo.ownerLabels,
+          rejectedAiLabels: photo.rejectedAiLabels,
+        })),
+        confirmedClaimKeys,
+      });
+      setListingDraft({
+        ...listingDraft,
+        draft: {
+          ...listingDraft.draft,
+          evidenceReview: result.review,
+        },
+      });
+    } catch (error) {
+      notify(
+        error instanceof Error
+          ? error.message
+          : "Could not recheck photo evidence.",
+      );
+    }
+  }
+
+  async function publishListingDraft() {
+    try {
+      const draft = listingDraft?.draft;
+      if (!draft) {
+        notify("Create and review the listing draft before publishing.");
+        return;
+      }
+      let publishedListingId = editingListingId;
+      if (editingListingId) {
+        await apiAction({
+          action: "listing.update",
+          actorId: "demo-poster",
+          listingId: editingListingId,
+          title: draft.title,
+          locality: draft.locality,
+          description: vacancyPost,
+          roomRentPaise: draft.roomRentPaise,
+          effectiveMonthlyPaise: draft.effectiveMonthlyPaise,
+          moveIn: listingBasics.availableFrom,
+          privateBath: draft.privateBath,
+          privateBalcony: draft.privateBalcony,
+          photos: uploadedPhotos,
+          videoUrl: listingVideoUrl || undefined,
+        });
+      } else {
+        const result = await apiAction<{ id: string }>({
+          action: "listing.publish",
+          actorId: "demo-poster",
+          draftId: listingDraft?.id,
+          title: draft.title,
+          locality: draft.locality,
+          sourceText: vacancyPost,
+          roomRentPaise: draft.roomRentPaise,
+          effectiveMonthlyPaise: draft.effectiveMonthlyPaise,
+          moveIn: draft.moveIn,
+          privateBath: draft.privateBath,
+          privateBalcony: draft.privateBalcony,
+          photos: uploadedPhotos,
+          videoUrl: listingVideoUrl || undefined,
+        });
+        publishedListingId = result.id;
+      }
+      if (publishedListingId) setSelectedListingId(publishedListingId);
+      await refreshData("demo-poster", true);
+      setEditingListingId(null);
+      go("live");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not publish the listing.");
+    }
+  }
+
+  async function discardListingDraft() {
+    if (!listingDraft?.id) {
+      go("post");
+      return;
+    }
+    try {
+      await apiAction({
+        action: "listing.draft.discard",
+        actorId: "demo-poster",
+        draftId: listingDraft.id,
+      });
+      setListingDraft(null);
+      notify("Draft discarded");
+      go("post");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not discard the draft.");
+    }
+  }
+
+  async function saveSearch(criteria?: {
+    mustHaves: string[];
+    preferences: string[];
+    commuteAnchor?: string;
+    travelMode?: TravelMode;
+    timeBand?: TimeBand;
+  }) {
+    try {
+      await apiAction({
+        action: "search.save",
+        actorId: "demo-seeker",
+        query: prompt,
+        filters: criteria
+          ? {
+              ...criteria,
+              commuteAnchor:
+                criteria.commuteAnchor ??
+                searchInterpretation?.commuteAnchor?.query ??
+                "",
+              travelMode:
+                criteria.travelMode ?? searchInterpretation?.travelMode ?? "driving",
+              timeBand:
+                criteria.timeBand ?? searchInterpretation?.timeBand ?? "now",
+            }
+          : {
+              mustHaves: searchInterpretation?.mustHaves ?? [],
+              preferences: searchInterpretation?.preferences ?? [],
+              commuteAnchor: searchInterpretation?.commuteAnchor?.query ?? "",
+              travelMode: searchInterpretation?.travelMode ?? "driving",
+              timeBand: searchInterpretation?.timeBand ?? "now",
+            },
+      });
+      await refreshData("demo-seeker", true);
+      notify("Search saved");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not save the search.");
+    }
+  }
+
+  function editListing(listing: ListingData) {
+    setEditingListingId(listing.id);
+    setVacancyPost(listing.sourceText || listing.description);
+    setUploadedPhotos(listing.photos ?? []);
+    setListingVideoUrl(listing.videoUrl ?? "");
+    setListingBasics({
+      locality: listing.locality,
+      roomType: listing.room,
+      availableFrom: listing.moveIn,
+      posterRelationship: "Current household member",
+    });
+    go("post");
+  }
+
+  async function toggleSaved(listingId = selectedListingId) {
+    setSaved((value) => !value);
+    setToast(saved ? "Removed from saved rooms" : "Saved for later");
+    window.setTimeout(() => setToast(""), 1800);
+    try {
+      await apiAction({
+        action: "save.toggle",
+        actorId: "demo-seeker",
+        listingId,
+      });
+      await refreshData("demo-seeker", true);
+    } catch (error) {
+      setSaved((value) => !value);
+      notify(error instanceof Error ? error.message : "Could not update saved rooms.");
+    }
+  }
+
+  async function reserveExtra(extraId: string) {
+    try {
+      await apiAction({
+        action: "extra.reserve",
+        actorId: "demo-seeker",
+        extraId,
+      });
+      await refreshData("demo-seeker", true);
+      notify("Move-in extra reserved. Coordinate handover in chat.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not reserve this item.");
+    }
+  }
+
+  const discoveryListings = data?.listings ?? [];
+  const selectedListing =
+    discoveryListings.find((listing) => listing.id === selectedListingId) ??
+    data?.ownedListings.find((listing) => listing.id === selectedListingId);
+  const ownedListing = data?.ownedListings[0];
+  const selectedInterest = data?.interests.find(
+    (interest) => interest.id === selectedInterestId,
+  );
+  const conversationListing =
+    discoveryListings.find(
+      (listing) => listing.id === selectedInterest?.listing_id,
+    ) ?? data?.ownedListings.find(
+      (listing) => listing.id === selectedInterest?.listing_id,
+    ) ?? selectedListing;
+  const settings =
+    data?.settings ??
+    ({
+      preferences: ["Quiet evenings", "Non-smoking", "Shared cleaning"],
+      alerts: { messages: true, visits: true, listingFreshness: true },
+      privacy: { profileDiscoverable: true, preciseWorkplace: false },
+    } satisfies PilotSettings);
+  const unreadCount = data?.notifications.filter((item) => !item.read_at).length ?? 0;
+
+  let view: ReactNode;
+  switch (screen) {
+    case "welcome": view = <WelcomeScreen startJourney={startJourney} />; break;
+    case "search": view = <SearchScreen go={go} prompt={prompt} setPrompt={setPrompt} onParse={parseSearch} />; break;
+    case "parsing": view = <ParsingScreen go={go} prompt={prompt} />; break;
+    case "results": view = <ResultsScreen go={go} listings={discoveryListings} savedIds={data?.saved ?? []} toggleSaved={(listingId) => void toggleSaved(listingId)} openListing={(listingId, commute, fit) => { setSelectedListingId(listingId); setSelectedCommute(commute); setSelectedFit(fit); go("listing"); }} saveSearch={saveSearch} interpretation={searchInterpretation} />; break;
+    case "listing": view = selectedListing ? <ListingScreen go={go} listing={{ ...selectedListing, fit: selectedFit ?? 0 }} saved={data?.saved.includes(selectedListing.id) ?? saved} toggleSaved={() => void toggleSaved(selectedListing.id)} commute={selectedCommute} extras={(data?.extras ?? []).filter((extra) => extra.listing_id === selectedListing.id && (extra.status === "available" || extra.reserved_by === "demo-seeker"))} reserveExtra={reserveExtra} beginInterest={beginInterest} /> : <MissingListingScreen go={go} />; break;
+    case "interest": view = selectedListing ? <InterestScreen go={go} listingId={selectedListing.id} profile={data?.profile} onSent={() => { notify("Interest sent to the household"); void refreshData("demo-seeker", true); }} /> : <MissingListingScreen go={go} />; break;
+    case "auth": view = <AuthScreen go={go} onError={notify} afterAuth={authDestination} />; break;
+    case "profile-setup": view = <ProfileSetupScreen go={go} onError={notify} profile={data?.profile} />; break;
+    case "inbox": view = <InboxScreen go={go} interests={data?.interests ?? []} messages={data?.messages ?? []} unreadCount={unreadCount} openInterest={(interestId) => { setSelectedInterestId(interestId); void apiAction({ action: "notification.read-all", actorId }); go("chat"); }} />; break;
+    case "chat": view = selectedInterest && conversationListing ? <ChatScreen go={go} actorId={actorId} onError={notify} interestId={selectedInterest.id} initialMessages={data?.messages ?? []} listing={conversationListing} visit={data?.visits.find((item) => item.interest_id === selectedInterest.id)} onChanged={() => refreshData(actorId, true)} /> : <InboxScreen go={go} interests={data?.interests ?? []} messages={data?.messages ?? []} unreadCount={unreadCount} openInterest={(interestId) => { setSelectedInterestId(interestId); go("chat"); }} />; break;
+    case "post": view = <PostScreen go={go} post={vacancyPost} setPost={setVacancyPost} photos={uploadedPhotos} setPhotos={setUploadedPhotos} videoUrl={listingVideoUrl} setVideoUrl={setListingVideoUrl} onError={notify} />; break;
+    case "post-basics": view = <PostBasicsScreen go={go} createDraft={createListingDraft} basics={listingBasics} setBasics={setListingBasics} />; break;
+    case "draft": view = <DraftScreen go={go} publishDraft={publishListingDraft} listingDraft={listingDraft} setListingDraft={setListingDraft} discardDraft={discardListingDraft} onSaved={() => notify("Draft saved")} recheckEvidence={recheckDraftEvidence} />; break;
+    case "live": view = selectedListing ? <LiveScreen go={go} listing={selectedListing} /> : <PosterEmptyScreen go={go} />; break;
+    case "dashboard": view = ownedListing ? <DashboardScreen go={go} onError={notify} listing={ownedListing} metrics={data?.dashboard ?? { views: ownedListing.views, interests: data?.interests.length ?? 0, visits: data?.visits.length ?? 0 }} interests={data?.interests ?? []} extras={(data?.extras ?? []).filter((extra) => extra.seller_id === "demo-poster")} openInterest={(interestId) => { setSelectedInterestId(interestId); go("interest-detail"); }} onEdit={() => editListing(ownedListing)} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} />; break;
+    case "interest-detail": view = selectedInterest ? <InterestDetailScreen go={go} onError={notify} interest={selectedInterest} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} />; break;
+    case "saved": view = <SavedScreen go={go} listings={discoveryListings} savedIds={data?.saved ?? []} openListing={(listingId) => { setSelectedListingId(listingId); setSelectedFit(undefined); go("listing"); }} />; break;
+    case "profile": view = <ProfileScreen go={go} profile={data?.profile} settings={settings} notifications={data?.notifications ?? []} unreadCount={unreadCount} onError={notify} onChanged={() => refreshData("demo-seeker", true)} />; break;
+    case "report": view = <ReportScreen go={go} onError={notify} actorId={actorId} subjectMessageId={data?.messages.find((message) => message.interest_id === selectedInterest?.id)?.id ?? data?.messages[0]?.id ?? "missing-message"} blockedUserId={actorId === "demo-seeker" ? "demo-poster" : "demo-seeker"} />; break;
+    case "admin": view = <AdminScreen go={go} onError={notify} report={data?.reports[0]} onChanged={() => refreshData("demo-admin", true)} />; break;
   }
 
   return (
-    <section className="post-page">
-      <div className="post-heading">
-        <span className="eyebrow dark">Smart flat-filling</span>
-        <h1>Turn your existing post into a page people can trust.</h1>
-        <p>Paste what you already wrote. NestLoop will organise it—you stay in control of every fact.</p>
+    <div className="prototype-stage">
+      <div className="mobile-shell" data-testid="device-screen">
+        <div data-screen={screen} data-journey={journey}>{view}</div>
+        {dataLoading && <div className="data-sync" role="status">Refreshing…</div>}
+        <div className="pilot-badge">Bellandur pilot · 18+</div>
+        {toast && <div className="toast"><CheckCircle size={17} weight="fill" /> {toast}</div>}
       </div>
-      <div className="post-layout">
-        <div className="post-form-card">
-          <div className="step-line"><span className="active">1</span><i /><span className={compiled ? "active" : ""}>2</span><i /><span>3</span></div>
-          {!compiled ? (
-            <>
-              <label className="large-label">Paste your current vacancy post</label>
-              <textarea
-                className="post-input"
-                defaultValue={"Room available in a fully furnished 3BHK in Green Glen Layout, Bellandur. Private balcony and attached bathroom. Rent 18.5k + 1.2k maintenance. Cook and maid around 1640 per person. Available from Aug 3. Looking for a working professional who is clean and non-smoking."}
-              />
-              <div className="upload-zone">
-                <span>＋</span><div><strong>Add room and shared-home photos</strong><small>JPG or PNG · up to 8 MB each</small></div>
-                <label className="upload-button">
-                  {uploading
-                    ? "Uploading…"
-                    : uploaded.length
-                      ? `${uploaded.length} added`
-                      : "Choose photos"}
-                  <input
-                    type="file"
-                    name="files"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                    onChange={uploadMedia}
-                  />
-                </label>
-              </div>
-              <label className="check-row"><input type="checkbox" defaultChecked /> I have permission to publish this content and media.</label>
-              <button className="primary-button wide" onClick={onCompile}>Structure my listing <span>→</span></button>
-            </>
-          ) : (
-            <>
-              <div className="compiler-heading"><div><span>✓</span><strong>Draft ready</strong><small>8 facts found · 2 questions need you</small></div><button onClick={() => window.location.reload()}>Start over</button></div>
-              <div className="review-group">
-                <h3>The room <span>3 confirmed</span></h3>
-                <ReviewField label="Occupancy" value="Private room" source="From your post" />
-                <ReviewField label="Bathroom" value="Attached, private" source="From your post" />
-                <ReviewField label="Balcony" value="Private balcony" source="Needs confirmation" warning />
-              </div>
-              <div className="review-group">
-                <h3>True monthly cost <span>Calculated</span></h3>
-                <ReviewField label="Room rent" value="₹18,500" source="Monthly" />
-                <ReviewField label="Maintenance" value="₹1,200" source="Monthly" />
-                <ReviewField label="Cook + maid share" value="₹1,640" source="Per person" />
-                <div className="calculated-total"><span>Effective monthly cost</span><strong>₹21,340</strong></div>
-              </div>
-              <label className="check-row"><input type="checkbox" defaultChecked /> I confirm these details are current and accurate.</label>
-              <button className="primary-button wide" onClick={onPublish}>Confirm and publish</button>
-            </>
-          )}
-        </div>
-        <aside className="post-aside">
-          <span className="aside-number">15 min</span>
-          <h3>From post to shareable page</h3>
-          <ol><li><span>1</span>We separate room, home and household facts.</li><li><span>2</span>You resolve anything unclear.</li><li><span>3</span>Your page expires unless reconfirmed weekly.</li></ol>
-          <div className="privacy-card"><strong>Built for trust</strong><p>Exact address, phone number and occupant identities stay private.</p></div>
-        </aside>
-      </div>
-    </section>
-  );
-}
-
-function ReviewField({ label, value, source, warning }: { label: string; value: string; source: string; warning?: boolean }) {
-  return (
-    <div className={warning ? "review-field warning" : "review-field"}>
-      <span>{label}</span><strong>{value}</strong><small>{warning ? "!" : "✓"} {source}</small><button>Edit</button>
     </div>
-  );
-}
-
-function Inbox({
-  messages,
-  message,
-  setMessage,
-  onSubmit,
-  onWhatsApp,
-  onVisit,
-}: {
-  messages: typeof initialMessages;
-  message: string;
-  setMessage: (value: string) => void;
-  onSubmit: (event: FormEvent) => void;
-  onWhatsApp: () => void;
-  onVisit: () => void;
-}) {
-  return (
-    <section className="inbox-page">
-      <div className="inbox-heading"><div><span className="eyebrow dark">Conversations</span><h1>Move the right people forward.</h1></div><button className="secondary-button">Conversation settings</button></div>
-      <div className="inbox-layout">
-        <aside className="conversation-list">
-          <div className="inbox-search">⌕ <input placeholder="Search conversations" /></div>
-          <button className="conversation active"><span className="person-avatar coral">A</span><div><strong>Ananya S.</strong><small>Sunlit room · 94% fit</small><p>Yes, 11:30 works for me…</p></div><time>10:19</time></button>
-          <button className="conversation"><span className="person-avatar teal">V</span><div><strong>Vikram P.</strong><small>Work-friendly room · 88% fit</small><p>Can I visit on Sunday?</p></div><time>Yesterday</time></button>
-          <button className="conversation"><span className="person-avatar gold">S</span><div><strong>Sana M.</strong><small>Sunlit room · 79% fit</small><p>Interested in the room</p></div><time>Mon</time></button>
-        </aside>
-        <div className="chat-panel">
-          <div className="chat-header">
-            <div className="seeker-identity"><span className="person-avatar coral">A</span><div><strong>Ananya Sharma</strong><small>Product analyst · Ecoworld · 94% fit</small></div></div>
-            <div className="chat-actions"><button onClick={onVisit}>Propose visit</button><button onClick={onWhatsApp}>WhatsApp ↗</button><button aria-label="More actions">•••</button></div>
-          </div>
-          <div className="interest-summary">
-            <div><span>Move-in</span><strong>3 Aug</strong></div><div><span>Budget</span><strong>₹22k</strong></div><div><span>Work mode</span><strong>Hybrid</strong></div><div><span>Hard conflicts</span><strong className="good">None</strong></div>
-          </div>
-          <div className="message-stream">
-            <div className="day-label">Today</div>
-            {messages.map((item, index) => (
-              <div className={item.mine ? "message mine" : "message"} key={`${item.time}-${index}`}>
-                <p>{item.text}</p><time>{item.time}</time>
-              </div>
-            ))}
-          </div>
-          <div className="visit-prompt">
-            <span>▦</span>
-            <div>
-              <strong>Ready for the next step?</strong>
-              <small>Propose a visit without sharing your exact address yet.</small>
-            </div>
-            <button
-              onClick={() => {
-                void persistPilotAction({
-                  action: "visit",
-                  interestRequestId: "demo-interest",
-                });
-                onVisit();
-              }}
-            >
-              Choose a time
-            </button>
-          </div>
-          <form className="message-form" onSubmit={onSubmit}>
-            <input aria-label="Write a message" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Write a message…" />
-            <button type="submit" aria-label="Send message">↑</button>
-          </form>
-          <p className="chat-safety">Keep deposits and sensitive documents outside chat until after an in-person visit.</p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Dashboard({
-  filled,
-  onFilled,
-  onInbox,
-  onAdmin,
-}: {
-  filled: boolean;
-  onFilled: () => void;
-  onInbox: () => void;
-  onAdmin: () => void;
-}) {
-  return (
-    <section className="dashboard-page">
-      <div className="dashboard-heading">
-        <div><span className="eyebrow dark">Poster dashboard</span><h1>Your room-filling loop</h1><p>Green Glen Layout · published 2 days ago</p></div>
-        <div className="dashboard-actions"><button className="secondary-button">Share listing</button><button className="primary-button" disabled={filled} onClick={onFilled}>{filled ? "✓ Room filled" : "Mark as filled"}</button></div>
-      </div>
-      {filled && <div className="closed-banner"><strong>Vacancy closed</strong><span>The listing is no longer visible in search. Household details are saved for the next vacancy.</span></div>}
-      <div className="metric-grid">
-        <div><span>Listing views</span><strong>184</strong><small>↑ 28% since yesterday</small></div>
-        <div><span>Interested people</span><strong>12</strong><small>8 meet hard constraints</small></div>
-        <div><span>Visits</span><strong>3</strong><small>2 confirmed · 1 proposed</small></div>
-        <div><span>Freshness</span><strong>5d</strong><small>until reconfirmation</small></div>
-      </div>
-      <div className="dashboard-grid">
-        <div className="interests-card">
-          <div className="card-heading"><div><h2>Interested people</h2><p>Sorted by household fit and recency</p></div><button onClick={onInbox}>Open inbox →</button></div>
-          <div className="seeker-row"><span className="person-avatar coral">A</span><div><strong>Ananya Sharma</strong><small>Product analyst · 94% fit</small></div><span className="status visit">Visit proposed</span><button onClick={onInbox}>Review</button></div>
-          <div className="seeker-row"><span className="person-avatar teal">V</span><div><strong>Vikram Patel</strong><small>Engineer · 88% fit</small></div><span className="status shortlist">Shortlisted</span><button onClick={onInbox}>Review</button></div>
-          <div className="seeker-row"><span className="person-avatar gold">S</span><div><strong>Sana Mirza</strong><small>Consultant · 79% fit</small></div><span className="status received">New interest</span><button onClick={onInbox}>Review</button></div>
-        </div>
-        <aside className="freshness-card">
-          <span className="eyebrow dark">Listing health</span>
-          <div className="health-ring"><strong>92</strong><span>Excellent</span></div>
-          <ul><li><span>✓</span>All costs confirmed</li><li><span>✓</span>Room and home separated</li><li><span>✓</span>Confirmed 2 days ago</li><li><span>＋</span>Add co-occupant confirmation</li></ul>
-          <button className="secondary-button wide">Reconfirm now</button>
-        </aside>
-      </div>
-      <button className="admin-link" onClick={onAdmin}>Open pilot moderation console →</button>
-    </section>
-  );
-}
-
-function Admin({ onBack }: { onBack: () => void }) {
-  return (
-    <section className="admin-page">
-      <button className="back-button" onClick={onBack}>← Back to dashboard</button>
-      <div className="admin-heading"><div><span className="eyebrow dark">Pilot operations</span><h1>Moderation and freshness</h1><p>Founder-owned queue · target response within 24 hours</p></div><span className="live-ops">● Operations online</span></div>
-      <div className="metric-grid compact">
-        <div><span>Open reports</span><strong>2</strong><small>1 high priority</small></div>
-        <div><span>Overdue listings</span><strong>4</strong><small>Hidden from search</small></div>
-        <div><span>Possible duplicates</span><strong>3</strong><small>Awaiting review</small></div>
-        <div><span>Median response</span><strong>3h</strong><small>Within pilot target</small></div>
-      </div>
-      <div className="moderation-table">
-        <div className="moderation-head"><span>Case</span><span>Signal</span><span>Reported</span><span>Status</span><span /></div>
-        <div><span><strong>#104</strong><small>Green Glen room</small></span><span className="priority high">Possible broker</span><span>42 min ago</span><span>Open</span><button>Review</button></div>
-        <div><span><strong>#103</strong><small>Panathur room</small></span><span className="priority">Duplicate media</span><span>3 hours ago</span><span>Triaged</span><button>Review</button></div>
-        <div><span><strong>#101</strong><small>HSR room</small></span><span className="priority mild">Incorrect cost</span><span>Yesterday</span><span>Open</span><button>Review</button></div>
-      </div>
-    </section>
   );
 }

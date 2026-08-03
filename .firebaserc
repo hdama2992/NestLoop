@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "nestloop-v1-hdama",
+    "production": "nestloop-v1-hdama",
+    "demo": "demo-nestloop"
+  }
+}

@@ -1,0 +1,17 @@
+runConfig:
+  minInstances: 0
+  maxInstances: 10
+  concurrency: 40
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  - variable: FIREBASE_PROJECT_ID
+    value: nestloop-v1-hdama
+    availability: [BUILD, RUNTIME]
+  - variable: FIREBASE_STORAGE_BUCKET
+    value: nestloop-v1-hdama.firebasestorage.app
+    availability: [RUNTIME]
+  - variable: OPENAI_MODEL
+    value: gpt-5.6-terra
+    availability: [RUNTIME]
