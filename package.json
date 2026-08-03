@@ -12,7 +12,8 @@
     "build": "next build --webpack",
     "start": "next start -p 4173",
     "test": "npm run build && node --test tests/rendered-html.test.mjs",
-    "test:e2e": "node --test tests/pilot-e2e.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 tests/pilot-e2e.test.mjs tests/pilot-validation-e2e.test.mjs",
+    "test:maestro": "node tests/run-maestro-responsive.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {

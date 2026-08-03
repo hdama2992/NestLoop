@@ -93,8 +93,13 @@ test(
       assert.equal(draft.draft.roomRentPaise, 1_950_000);
       assert.equal(draft.draft.moveIn, "20 Aug");
       assert.equal(draft.draft.photos.length, 2);
+      assert.equal(
+        draft.draft.evidenceReview.claims.find((claim) => claim.key === "furnished")
+          .supportedCount,
+        0,
+      );
 
-      const evidence = await api({
+      const incompleteEvidence = await api({
         action: "listing.evidence.recheck",
         actorId: "demo-poster",
         subjectType: "draft",
@@ -118,10 +123,45 @@ test(
           },
         ],
       });
+      assert.equal(
+        incompleteEvidence.review.claims.find((claim) => claim.key === "furnished")
+          .supportedCount,
+        0,
+      );
+      assert.ok(incompleteEvidence.review.completenessScore < 100);
+
+      const evidence = await api({
+        action: "listing.evidence.recheck",
+        actorId: "demo-poster",
+        subjectType: "draft",
+        subjectId: draft.id,
+        sourceText,
+        facts: {
+          privateBath: true,
+          privateBalcony: true,
+          furnished: true,
+        },
+        photos: [
+          {
+            id: "photo-1",
+            url: photos[0],
+            ownerLabels: ["private_room", "balcony", "bed"],
+          },
+          {
+            id: "photo-2",
+            url: photos[1],
+            ownerLabels: ["private_room", "bathroom"],
+          },
+        ],
+      });
       const roomClaim = evidence.review.claims.find(
         (claim) => claim.key === "private_room",
       );
       assert.equal(roomClaim.supportedCount, 2);
+      const furnishedClaim = evidence.review.claims.find(
+        (claim) => claim.key === "furnished",
+      );
+      assert.equal(furnishedClaim.supportedCount, 1);
 
       const published = await api({
         action: "listing.publish",
@@ -141,6 +181,16 @@ test(
       const posterAfterPublish = await bootstrap("demo-poster");
       assert.equal(posterAfterPublish.ownedListings.length, 1);
       assert.equal(posterAfterPublish.ownedListings[0].id, published.id);
+
+      const extra = await api({
+        action: "extra.create",
+        actorId: "demo-poster",
+        listingId: published.id,
+        title: "Study desk",
+        condition: "good",
+        pricePaise: 250_000,
+      });
+      assert.ok(extra.id);
 
       const interpreted = await api({
         action: "search.parse",
@@ -168,6 +218,18 @@ test(
       assert.equal(ranked.results[0].listingId, published.id);
       assert.ok(ranked.results[0].commute.distanceKm > 0);
 
+      const unsupportedMustHave = await api({
+        action: "search.results",
+        actorId: "demo-seeker",
+        mustHaves: [...interpreted.interpreted.mustHaves, "Pet friendly"],
+        preferences: interpreted.interpreted.preferences,
+        maxBudgetPaise: 2_200_000,
+        commuteAnchor: "Ecoworld",
+        travelMode: "driving",
+        timeBand: "morning",
+      });
+      assert.equal(unsupportedMustHave.results.length, 0);
+
       const commute = await api({
         action: "commute.calculate",
         actorId: "demo-seeker",
@@ -184,6 +246,13 @@ test(
         actorId: "demo-seeker",
         listingId: published.id,
       });
+
+      const reservedExtra = await api({
+        action: "extra.reserve",
+        actorId: "demo-seeker",
+        extraId: extra.id,
+      });
+      assert.equal(reservedExtra.reserved, true);
 
       const interest = await api({
         action: "interest.send",
@@ -242,6 +311,51 @@ test(
       });
       assert.ok(visit.id);
 
+      const visitResponse = await api({
+        action: "visit.respond",
+        actorId: "demo-seeker",
+        visitId: visit.id,
+        status: "accepted",
+      });
+      assert.equal(visitResponse.status, "accepted");
+
+      const readReceipt = await api({
+        action: "conversation.read",
+        actorId: "demo-seeker",
+        interestId: interest.id,
+        readAt: Date.now(),
+      });
+      assert.equal(readReceipt.read, true);
+
+      const report = await api({
+        action: "report.create",
+        actorId: "demo-seeker",
+        subjectType: "message",
+        subjectId: posterMessage.id,
+        category: "harassment",
+        description: "Functional test report for moderator handoff.",
+      });
+      assert.ok(report.id);
+
+      const adminQueue = await bootstrap("demo-admin");
+      assert.equal(adminQueue.reports.length, 1);
+      const resolution = await api({
+        action: "report.resolve",
+        actorId: "demo-admin",
+        reportId: report.id,
+        status: "resolved",
+        accountAction: "none",
+        resolution: "Reviewed during the V1 functional test.",
+      });
+      assert.equal(resolution.resolved, true);
+
+      const block = await api({
+        action: "user.block",
+        actorId: "demo-seeker",
+        blockedUserId: "demo-poster",
+      });
+      assert.equal(block.blocked, true);
+
       const seekerCompleted = await bootstrap("demo-seeker");
       assert.equal(seekerCompleted.interests[0].status, "visit_proposed");
       assert.equal(seekerCompleted.messages.length, 2);
@@ -252,6 +366,29 @@ test(
       ).then((response) => response.json());
       assert.equal(activity.messages.length, 2);
       assert.ok(activity.unreadCount >= 1);
+
+      const readAll = await api({
+        action: "notification.read-all",
+        actorId: "demo-seeker",
+      });
+      assert.equal(readAll.read, true);
+
+      const paused = await api({
+        action: "listing.status",
+        actorId: "demo-poster",
+        listingId: published.id,
+        status: "paused",
+      });
+      assert.equal(paused.status, "paused");
+      assert.equal((await bootstrap("demo-seeker")).listings.length, 0);
+
+      const reconfirmed = await api({
+        action: "listing.reconfirm",
+        actorId: "demo-poster",
+        listingId: published.id,
+      });
+      assert.ok(reconfirmed.expiresAt > reconfirmed.reconfirmedAt);
+      assert.equal((await bootstrap("demo-seeker")).listings.length, 1);
     } finally {
       await resetFirestore();
       await deleteStorageObjects(uploaded);

@@ -401,7 +401,7 @@ function claimsFromListing(
 
 function labelSupportsClaim(label: string, claimKey: string) {
   if (claimKey === "furnished") {
-    return ["bed", "wardrobe", "desk", "private_room"].includes(label);
+    return ["bed", "wardrobe", "desk"].includes(label);
   }
   return label === claimKey;
 }

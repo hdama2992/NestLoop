@@ -10,3 +10,13 @@ FIREBASE_PROJECT_ID=nestloop-v1-hdama
 FIREBASE_STORAGE_BUCKET=nestloop-v1-hdama.firebasestorage.app
 FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"..."}
 CRON_SECRET=replace-with-a-long-random-secret
+
+# Public Firebase web configuration used by the browser for FCM registration.
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=nestloop-v1-hdama
+NEXT_PUBLIC_FIREBASE_APP_ID=replace-with-your-firebase-web-app-id
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=nestloop-v1-hdama.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_API_KEY=replace-with-your-firebase-web-api-key
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=nestloop-v1-hdama.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=replace-with-your-sender-id
+# Optional but recommended for production Web Push.
+NEXT_PUBLIC_FIREBASE_VAPID_KEY=replace-with-your-public-vapid-key

@@ -1,0 +1,36 @@
+url: http://localhost:4173
+name: Seeker search extraction
+tags:
+  - seeker
+  - smoke
+---
+- launchApp
+- assertVisible: "Make your next move feel more certain."
+- scrollUntilVisible:
+    element: "Find a room"
+    direction: DOWN
+- tapOn: "Find a room"
+- assertVisible: "Tell NestLoop what you’re looking for"
+- scrollUntilVisible:
+    element: "For example: I need a furnished private room under ₹22,000 near Ecoworld, preferably with good sunlight."
+    direction: DOWN
+- tapOn: "For example: I need a furnished private room under ₹22,000 near Ecoworld, preferably with good sunlight."
+- inputText: "Furnished private room in Bellandur under 23000 near Ecoworld with attached bathroom"
+- scrollUntilVisible:
+    element: "Understand my search"
+    direction: DOWN
+- tapOn: "Understand my search"
+- assertVisible: "Here’s what I understood"
+- assertVisible: "Private room"
+- scrollUntilVisible:
+    element: "Attached bathroom"
+    direction: DOWN
+- assertVisible: "Attached bathroom"
+- scrollUntilVisible:
+    element: "Commute"
+    direction: DOWN
+- assertVisible: "Commute"
+- scrollUntilVisible:
+    element: "Best matches"
+    direction: DOWN
+- assertVisible: "Best matches"

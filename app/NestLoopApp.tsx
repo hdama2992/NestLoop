@@ -47,6 +47,7 @@ import type {
   TimeBand,
   TravelMode,
 } from "@/lib/nestloop-ai";
+import { registerWebPushToken } from "@/lib/firebase/client";
 
 type Screen =
   | "welcome"
@@ -271,6 +272,7 @@ type ListingBasics = {
 };
 
 const searchPrompt = "";
+const LAST_JOURNEY_KEY = "nestloop:last-journey";
 
 function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -316,6 +318,34 @@ function money(value: number) {
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+function extractPosterBasics(sourceText: string) {
+  const locality = sourceText.match(
+    /\b(?:in|near|at)\s+([A-Za-z][A-Za-z\s-]{1,40}?)(?=\s+(?:from|for|with|starting|available)\b|[,.])/i,
+  )?.[1]?.trim();
+  const availableFrom = sourceText.match(
+    /\b(?:available\s+from|from|starting)\s+(\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:\s+\d{2,4})?)/i,
+  )?.[1]?.trim();
+  return { locality: locality ?? "", availableFrom: availableFrom ?? "" };
+}
+
+function hasUnknownMonthlyCosts(listing: ListingData) {
+  if (listing.effective > listing.rent) return false;
+  const details = `${listing.description} ${listing.sourceText ?? ""}`.toLowerCase();
+  const mentionsCosts = /\b(?:utilit(?:y|ies)|maintenance|monthly costs?|other charges?)\b/.test(details);
+  const saysIncluded = /(?:utilit(?:y|ies)|maintenance|monthly costs?|other charges?).{0,18}\bincluded\b|\binclusive of\b/.test(details);
+  return mentionsCosts && !saysIncluded;
+}
+
+function monthlyPriceSummary(listing: ListingData) {
+  if (listing.effective > listing.rent) {
+    return `${money(listing.effective)} total / month`;
+  }
+  if (hasUnknownMonthlyCosts(listing)) {
+    return `${money(listing.rent)} rent + costs not provided`;
+  }
+  return `${money(listing.rent)} / month`;
 }
 
 function hasCompleteProfile(profile?: PilotProfile) {
@@ -420,7 +450,7 @@ function ScreenHeader({
     <header className={cx("screen-header", dark && "screen-header-dark")}>
       <div className="header-side">
         {onBack ? (
-          <button className="icon-button" onClick={onBack} aria-label="Go back">
+          <button id="screen-back-button" className="icon-button" onClick={onBack} aria-label="Go back">
             <ArrowLeft size={20} weight="bold" />
           </button>
         ) : (
@@ -545,8 +575,10 @@ function Notice({
 
 function WelcomeScreen({
   startJourney,
+  resumeJourney,
 }: {
   startJourney: (journey: Journey, initialScreen?: Screen) => void;
+  resumeJourney: () => void;
 }) {
   return (
     <div className="screen botanical-screen welcome-screen">
@@ -582,7 +614,7 @@ function WelcomeScreen({
           </span>
           <ArrowRight size={20} />
         </button>
-        <button className="text-link" onClick={() => startJourney("seeker", "auth")}>
+        <button className="text-link" onClick={resumeJourney}>
           I already have an account
         </button>
       </div>
@@ -1116,7 +1148,7 @@ function ResultsScreen({
                 </div>
                 <h3>{match.title}</h3>
                 <p>
-                  <strong>{money(match.effective)}</strong> total / month
+                  <strong>{monthlyPriceSummary(match)}</strong>
                 </p>
                 <div className="match-tags">
                   <span>{match.room.split(",")[0]}</span>
@@ -1313,7 +1345,7 @@ function ListingScreen({
         <span className="micro-label">{listing.room.split(",")[0]} · {listing.locality}</span>
         <h1>{listing.title}</h1>
         <p className="listing-price">
-          <strong>{money(listing.effective)}</strong> total / month
+          <strong>{monthlyPriceSummary(listing)}</strong>
         </p>
         <div className="listing-badges">
           {listing.fit > 0 && <span><Sparkle size={14} /> {listing.fit}% fit</span>}
@@ -1536,10 +1568,12 @@ function AuthScreen({
   go,
   onError,
   afterAuth,
+  actorId,
 }: {
   go: (screen: Screen) => void;
   onError: (message: string) => void;
   afterAuth: Screen;
+  actorId: string;
 }) {
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [value, setValue] = useState("98765 43210");
@@ -1553,7 +1587,7 @@ function AuthScreen({
       if (!challengeId) {
         const result = await apiAction<{ challengeId: string; demoCode: string }>({
           action: "auth.request-code",
-          actorId: "demo-seeker",
+          actorId,
           destination: mode === "phone" ? `+91${value.replace(/\s/g, "")}` : value,
         });
         setChallengeId(result.challengeId);
@@ -1561,7 +1595,7 @@ function AuthScreen({
       } else {
         await apiAction({
           action: "auth.verify-code",
-          actorId: "demo-seeker",
+          actorId,
           challengeId,
           code,
         });
@@ -1576,7 +1610,7 @@ function AuthScreen({
 
   return (
     <div className="screen botanical-screen">
-      <ScreenHeader onBack={() => go("listing")} dark action={false} />
+      <ScreenHeader onBack={() => go("welcome")} dark action={false} />
       <main className="auth-page">
         <h1>Save your progress</h1>
         <p>Sign in to save rooms, send interest and keep conversations in one place.</p>
@@ -1841,44 +1875,71 @@ function ChatScreen({
             </p>
           </div>
         </div>
-        <div className="visit-actions">
-          <Button
-            variant="secondary"
-            onClick={async () => {
-              try {
-                await apiAction({
-                  action: "visit.propose",
-                  actorId,
-                  interestId,
-                  startsAt: Date.now() + 5 * 24 * 60 * 60 * 1000,
-                });
-                await onChanged();
-              } catch (error) {
-                onError(error instanceof Error ? error.message : "Could not suggest another time.");
-              }
-            }}
-          >
-            Suggest another time
-          </Button>
-          <Button
-            variant="coral"
-            onClick={async () => {
-              try {
-                await apiAction({
-                  action: "visit.respond",
-                  actorId,
-                  visitId: visit?.id ?? "demo-visit",
-                  status: "confirmed",
-                });
-                await onChanged();
-              } catch (error) {
-                onError(error instanceof Error ? error.message : "Could not confirm the visit.");
-              }
-            }}
-          >
-            Accept visit
-          </Button>
-        </div>
+        {!visit && (
+          <div className="visit-actions">
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await apiAction({
+                    action: "visit.propose",
+                    actorId,
+                    interestId,
+                    startsAt: Date.now() + 5 * 24 * 60 * 60 * 1000,
+                  });
+                  await onChanged();
+                } catch (error) {
+                  onError(error instanceof Error ? error.message : "Could not propose a visit.");
+                }
+              }}
+            >
+              Propose a visit
+            </Button>
+          </div>
+        )}
+        {visit?.status === "proposed" && (
+          <div className="visit-actions">
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await apiAction({
+                    action: "visit.propose",
+                    actorId,
+                    interestId,
+                    startsAt: Date.now() + 5 * 24 * 60 * 60 * 1000,
+                  });
+                  await onChanged();
+                } catch (error) {
+                  onError(error instanceof Error ? error.message : "Could not suggest another time.");
+                }
+              }}
+            >
+              Suggest another time
+            </Button>
+            <Button
+              variant="coral"
+              onClick={async () => {
+                try {
+                  await apiAction({
+                    action: "visit.respond",
+                    actorId,
+                    visitId: visit.id,
+                    status: "accepted",
+                  });
+                  await onChanged();
+                } catch (error) {
+                  onError(error instanceof Error ? error.message : "Could not confirm the visit.");
+                }
+              }}
+            >
+              Accept visit
+            </Button>
+          </div>
+        )}
+        {visit && visit.status !== "proposed" && (
+          <p className="visit-status-note">Visit {visit.status.replaceAll("_", " ")}.</p>
+        )}
         <Notice
           icon={<ShieldCheck size={18} />}
           title="Meet in a shared space first"
@@ -1903,6 +1964,7 @@ function PostScreen({
   videoUrl,
   setVideoUrl,
   onError,
+  continueToBasics,
 }: {
   go: (screen: Screen) => void;
   post: string;
@@ -1912,6 +1974,7 @@ function PostScreen({
   videoUrl: string;
   setVideoUrl: (value: string) => void;
   onError: (message: string) => void;
+  continueToBasics: () => void;
 }) {
   const [videoOpen, setVideoOpen] = useState(false);
 
@@ -1977,7 +2040,7 @@ function PostScreen({
           body={photos.length >= 2 ? "Exact addresses stay private; only the approximate locality appears publicly." : "Use current photos of the available room. NestLoop will never substitute demo photos in your listing."}
           tone={photos.length >= 2 ? "moss" : "ivory"}
         />
-        <Button disabled={photos.length < 2 || post.trim().length < 20} onClick={() => go("post-basics")}>Continue</Button>
+        <Button disabled={photos.length < 2 || post.trim().length < 20} onClick={continueToBasics}>Continue</Button>
       </main>
     </div>
   );
@@ -2065,6 +2128,12 @@ function DraftScreen({
   const roomClaim = review?.claims.find((claim) => claim.key === "private_room");
   const hasMinimumRoomEvidence = Boolean(
     roomClaim && roomClaim.supportedCount >= roomClaim.requiredCount,
+  );
+  const hasCompleteClaimEvidence = Boolean(
+    review?.claims.length &&
+      review.claims.every(
+        (claim) => claim.supportedCount >= claim.requiredCount,
+      ),
   );
   const availableLabels = [
     "private_room",
@@ -2353,8 +2422,16 @@ function DraftScreen({
             tone="coral"
           />
         )}
+        {hasMinimumRoomEvidence && !hasCompleteClaimEvidence && (
+          <Notice
+            icon={<Warning size={18} />}
+            title="Support every advertised feature"
+            body="Add or correct photo labels for each active claim before publishing, or remove the unsupported claim from the listing."
+            tone="coral"
+          />
+        )}
         <Button
-          disabled={!hasMinimumRoomEvidence || evidenceBusy}
+          disabled={!hasCompleteClaimEvidence || evidenceBusy}
           onClick={() => void publishDraft()}
         >
           Confirm and publish
@@ -2381,7 +2458,7 @@ function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: Li
       if (navigator.share) {
         await navigator.share({
           title: listing.title,
-          text: `${listing.room} in ${listing.locality} · ${money(listing.effective)} total per month.`,
+          text: `${listing.room} in ${listing.locality} · ${monthlyPriceSummary(listing)}.`,
           url: shareUrl,
         });
       } else {
@@ -2409,7 +2486,7 @@ function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: Li
         <p>Your listing is ready to share.</p>
         <article className="live-listing">
           <ListingVisual listing={listing} width={115} height={100} />
-          <div><span className="micro-label">{listing.area}</span><strong>{listing.title}</strong><small>{money(listing.effective)} total / month</small></div>
+          <div><span className="micro-label">{listing.area}</span><strong>{listing.title}</strong><small>{monthlyPriceSummary(listing)}</small></div>
         </article>
         <label className="share-link"><span>{shareUrl}</span><button onClick={() => void copyLink()}><Copy size={15} /> {copied ? "Copied" : "Copy"}</button></label>
         <span className="field-label light-label">Share where people already look</span>
@@ -2422,14 +2499,19 @@ function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: Li
           <ListingVisual listing={listing} width={86} height={80} alt="" />
           <div><strong>{listing.title}</strong><small>{listing.room} · {listing.bath}</small><span>View on NestLoop</span></div>
         </article>
-        <Notice icon={<ShieldCheck size={18} />} title="People can browse without creating an account" body="Sign-in is needed only to save or send interest." />
         <Button onClick={() => go("dashboard")}>View poster dashboard</Button>
       </main>
     </div>
   );
 }
 
-function PosterEmptyScreen({ go }: { go: (screen: Screen) => void }) {
+function PosterEmptyScreen({
+  go,
+  navigate,
+}: {
+  go: (screen: Screen) => void;
+  navigate: (screen: Screen) => void;
+}) {
   return (
     <div className="screen botanical-screen">
       <ScreenHeader dark action={<Avatar />} />
@@ -2443,7 +2525,7 @@ function PosterEmptyScreen({ go }: { go: (screen: Screen) => void }) {
           <Button onClick={() => go("post")}>Create vacancy</Button>
         </div>
       </main>
-      <BottomNav active="profile" navigate={go} />
+      <BottomNav active="profile" navigate={navigate} />
     </div>
   );
 }
@@ -2465,6 +2547,7 @@ function MissingListingScreen({ go }: { go: (screen: Screen) => void }) {
 
 function DashboardScreen({
   go,
+  navigate,
   onError,
   listing,
   metrics,
@@ -2475,6 +2558,7 @@ function DashboardScreen({
   extras,
 }: {
   go: (screen: Screen) => void;
+  navigate: (screen: Screen) => void;
   onError: (message: string) => void;
   listing: ListingData;
   metrics: BootstrapData["dashboard"];
@@ -2620,7 +2704,7 @@ function DashboardScreen({
         </div>
         <button className="withdraw-link" onClick={() => void setListingStatus("withdrawn")}>Withdraw listing</button>
       </main>
-      <BottomNav active="profile" navigate={go} />
+      <BottomNav active="profile" navigate={navigate} />
     </div>
   );
 }
@@ -2721,7 +2805,7 @@ function SavedScreen({
               <button className="saved-card" key={match.id} onClick={() => openListing(match.id)}>
                 <ListingVisual listing={match} index={index} width={353} height={130} />
                 <Heart size={18} weight="fill" />
-                <div><strong>{match.title}</strong><span>{money(match.effective)} total / month</span>{match.fit > 0 && <small>{match.fit}% fit</small>}</div>
+                <div><strong>{match.title}</strong><span>{monthlyPriceSummary(match)}</span>{match.fit > 0 && <small>{match.fit}% fit</small>}</div>
               </button>
             ))}
           </div>
@@ -2757,7 +2841,9 @@ function ProfileScreen({
   const [alerts, setAlerts] = useState(settings.alerts);
   const [privacy, setPrivacy] = useState(settings.privacy);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
-  const [deviceAlertState, setDeviceAlertState] = useState(
+  const [deviceAlertState, setDeviceAlertState] = useState<
+    NotificationPermission | "unsupported" | "registering" | "unconfigured" | "failed"
+  >(
     typeof Notification === "undefined" ? "unsupported" : Notification.permission,
   );
 
@@ -2769,12 +2855,28 @@ function ProfileScreen({
     const permission = await Notification.requestPermission();
     setDeviceAlertState(permission);
     if (permission === "granted") {
-      const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification("NestLoop alerts enabled", {
-        body: "New messages, visits and listing reminders can now appear on this device.",
-        icon: "/icon-192.png",
-        tag: "nestloop-alerts-enabled",
-      });
+      try {
+        setDeviceAlertState("registering");
+        const registration = await navigator.serviceWorker.ready;
+        const push = await registerWebPushToken(registration);
+        if (push.state !== "registered") {
+          setDeviceAlertState(push.state);
+          return;
+        }
+        await apiAction({
+          action: "device.register",
+          actorId: "demo-seeker",
+          token: push.token,
+        });
+        setDeviceAlertState("granted");
+        await registration.showNotification("NestLoop alerts enabled", {
+          body: "New messages, visits and listing reminders can now appear on this device.",
+          icon: "/icon-192.png",
+          tag: "nestloop-alerts-enabled",
+        });
+      } catch {
+        setDeviceAlertState("failed");
+      }
     }
   }
 
@@ -2858,8 +2960,14 @@ function ProfileScreen({
                     <small>
                       {deviceAlertState === "granted"
                         ? "Enabled on this device"
+                        : deviceAlertState === "registering"
+                          ? "Connecting this device…"
                         : deviceAlertState === "denied"
                           ? "Blocked in browser settings"
+                          : deviceAlertState === "unconfigured"
+                            ? "Firebase push configuration is missing"
+                            : deviceAlertState === "failed"
+                              ? "Could not register this device"
                           : deviceAlertState === "unsupported"
                             ? "Not supported by this browser"
                             : "Tap to enable"}
@@ -3159,8 +3267,20 @@ export function NestLoopApp() {
 
   function startJourney(nextJourney: Journey, initialScreen?: Screen) {
     setJourney(nextJourney);
+    if (nextJourney !== "operations") {
+      window.localStorage.setItem(LAST_JOURNEY_KEY, nextJourney);
+    }
     if (initialScreen === "auth") setAuthDestination("results");
     go(initialScreen ?? (nextJourney === "seeker" ? "search" : nextJourney === "poster" ? "post" : "admin"));
+  }
+
+  function resumeJourney() {
+    const lastJourney = window.localStorage.getItem(LAST_JOURNEY_KEY) === "poster"
+      ? "poster"
+      : "seeker";
+    setJourney(lastJourney);
+    setAuthDestination(lastJourney === "poster" ? "dashboard" : "results");
+    go("auth");
   }
 
   function beginInterest() {
@@ -3170,6 +3290,14 @@ export function NestLoopApp() {
     }
     setAuthDestination("profile-setup");
     go("auth");
+  }
+
+  function navigateFromPoster(next: Screen) {
+    if (next === "results" || next === "saved") {
+      setJourney("seeker");
+      window.localStorage.setItem(LAST_JOURNEY_KEY, "seeker");
+    }
+    go(next);
   }
 
   async function refreshData(targetActorId = actorId, quiet = false) {
@@ -3310,6 +3438,16 @@ export function NestLoopApp() {
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not create the listing draft.");
     }
+  }
+
+  function continueToPostBasics() {
+    const extracted = extractPosterBasics(vacancyPost);
+    setListingBasics((current) => ({
+      ...current,
+      locality: current.locality.trim() || extracted.locality,
+      availableFrom: current.availableFrom.trim() || extracted.availableFrom,
+    }));
+    go("post-basics");
   }
 
   async function recheckDraftEvidence(
@@ -3532,22 +3670,22 @@ export function NestLoopApp() {
 
   let view: ReactNode;
   switch (screen) {
-    case "welcome": view = <WelcomeScreen startJourney={startJourney} />; break;
+    case "welcome": view = <WelcomeScreen startJourney={startJourney} resumeJourney={resumeJourney} />; break;
     case "search": view = <SearchScreen go={go} prompt={prompt} setPrompt={setPrompt} onParse={parseSearch} />; break;
     case "parsing": view = <ParsingScreen go={go} prompt={prompt} />; break;
     case "results": view = <ResultsScreen go={go} listings={discoveryListings} savedIds={data?.saved ?? []} toggleSaved={(listingId) => void toggleSaved(listingId)} openListing={(listingId, commute, fit) => { setSelectedListingId(listingId); setSelectedCommute(commute); setSelectedFit(fit); go("listing"); }} saveSearch={saveSearch} interpretation={searchInterpretation} />; break;
     case "listing": view = selectedListing ? <ListingScreen go={go} listing={{ ...selectedListing, fit: selectedFit ?? 0 }} saved={data?.saved.includes(selectedListing.id) ?? saved} toggleSaved={() => void toggleSaved(selectedListing.id)} commute={selectedCommute} extras={(data?.extras ?? []).filter((extra) => extra.listing_id === selectedListing.id && (extra.status === "available" || extra.reserved_by === "demo-seeker"))} reserveExtra={reserveExtra} beginInterest={beginInterest} /> : <MissingListingScreen go={go} />; break;
     case "interest": view = selectedListing ? <InterestScreen go={go} listingId={selectedListing.id} profile={data?.profile} onSent={() => { notify("Interest sent to the household"); void refreshData("demo-seeker", true); }} /> : <MissingListingScreen go={go} />; break;
-    case "auth": view = <AuthScreen go={go} onError={notify} afterAuth={authDestination} />; break;
+    case "auth": view = <AuthScreen go={go} onError={notify} afterAuth={authDestination} actorId={actorId} />; break;
     case "profile-setup": view = <ProfileSetupScreen go={go} onError={notify} profile={data?.profile} />; break;
     case "inbox": view = <InboxScreen go={go} interests={data?.interests ?? []} messages={data?.messages ?? []} unreadCount={unreadCount} openInterest={(interestId) => { setSelectedInterestId(interestId); void apiAction({ action: "notification.read-all", actorId }); go("chat"); }} />; break;
     case "chat": view = selectedInterest && conversationListing ? <ChatScreen go={go} actorId={actorId} onError={notify} interestId={selectedInterest.id} initialMessages={data?.messages ?? []} listing={conversationListing} visit={data?.visits.find((item) => item.interest_id === selectedInterest.id)} onChanged={() => refreshData(actorId, true)} /> : <InboxScreen go={go} interests={data?.interests ?? []} messages={data?.messages ?? []} unreadCount={unreadCount} openInterest={(interestId) => { setSelectedInterestId(interestId); go("chat"); }} />; break;
-    case "post": view = <PostScreen go={go} post={vacancyPost} setPost={setVacancyPost} photos={uploadedPhotos} setPhotos={setUploadedPhotos} videoUrl={listingVideoUrl} setVideoUrl={setListingVideoUrl} onError={notify} />; break;
+    case "post": view = <PostScreen go={go} post={vacancyPost} setPost={setVacancyPost} photos={uploadedPhotos} setPhotos={setUploadedPhotos} videoUrl={listingVideoUrl} setVideoUrl={setListingVideoUrl} onError={notify} continueToBasics={continueToPostBasics} />; break;
     case "post-basics": view = <PostBasicsScreen go={go} createDraft={createListingDraft} basics={listingBasics} setBasics={setListingBasics} />; break;
     case "draft": view = <DraftScreen go={go} publishDraft={publishListingDraft} listingDraft={listingDraft} setListingDraft={setListingDraft} discardDraft={discardListingDraft} onSaved={() => notify("Draft saved")} recheckEvidence={recheckDraftEvidence} />; break;
-    case "live": view = selectedListing ? <LiveScreen go={go} listing={selectedListing} /> : <PosterEmptyScreen go={go} />; break;
-    case "dashboard": view = ownedListing ? <DashboardScreen go={go} onError={notify} listing={ownedListing} metrics={data?.dashboard ?? { views: ownedListing.views, interests: data?.interests.length ?? 0, visits: data?.visits.length ?? 0 }} interests={data?.interests ?? []} extras={(data?.extras ?? []).filter((extra) => extra.seller_id === "demo-poster")} openInterest={(interestId) => { setSelectedInterestId(interestId); go("interest-detail"); }} onEdit={() => editListing(ownedListing)} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} />; break;
-    case "interest-detail": view = selectedInterest ? <InterestDetailScreen go={go} onError={notify} interest={selectedInterest} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} />; break;
+    case "live": view = selectedListing ? <LiveScreen go={go} listing={selectedListing} /> : <PosterEmptyScreen go={go} navigate={navigateFromPoster} />; break;
+    case "dashboard": view = ownedListing ? <DashboardScreen go={go} navigate={navigateFromPoster} onError={notify} listing={ownedListing} metrics={data?.dashboard ?? { views: ownedListing.views, interests: data?.interests.length ?? 0, visits: data?.visits.length ?? 0 }} interests={data?.interests ?? []} extras={(data?.extras ?? []).filter((extra) => extra.seller_id === "demo-poster")} openInterest={(interestId) => { setSelectedInterestId(interestId); go("interest-detail"); }} onEdit={() => editListing(ownedListing)} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} navigate={navigateFromPoster} />; break;
+    case "interest-detail": view = selectedInterest ? <InterestDetailScreen go={go} onError={notify} interest={selectedInterest} onChanged={() => refreshData("demo-poster", true)} /> : <PosterEmptyScreen go={go} navigate={navigateFromPoster} />; break;
     case "saved": view = <SavedScreen go={go} listings={discoveryListings} savedIds={data?.saved ?? []} openListing={(listingId) => { setSelectedListingId(listingId); setSelectedFit(undefined); go("listing"); }} />; break;
     case "profile": view = <ProfileScreen go={go} profile={data?.profile} settings={settings} notifications={data?.notifications ?? []} unreadCount={unreadCount} onError={notify} onChanged={() => refreshData("demo-seeker", true)} />; break;
     case "report": view = <ReportScreen go={go} onError={notify} actorId={actorId} subjectMessageId={data?.messages.find((message) => message.interest_id === selectedInterest?.id)?.id ?? data?.messages[0]?.id ?? "missing-message"} blockedUserId={actorId === "demo-seeker" ? "demo-poster" : "demo-seeker"} />; break;

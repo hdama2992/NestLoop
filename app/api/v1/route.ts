@@ -426,6 +426,27 @@ export async function POST(request: Request) {
         }
         const photos = mediaUrls(payload.photos);
         if (photos.length < 2) return Response.json({ error: "Add at least two room photos before publishing." }, { status: 422 });
+        const draftId = String(payload.draftId ?? "");
+        if (!draftId && actor.role !== "admin") {
+          return Response.json({ error: "Review the listing evidence before publishing." }, { status: 422 });
+        }
+        const draft = draftId
+          ? await firestore.collection(collections.listingDrafts).doc(draftId).get()
+          : null;
+        if (
+          draftId &&
+          (!draft?.exists || draft.data()?.owner_id !== actor.id || draft.data()?.status !== "draft")
+        ) {
+          return Response.json({ error: "Listing draft not found." }, { status: 404 });
+        }
+        const prior = draftId ? await evidenceReview("draft", draftId) : null;
+        if (
+          actor.role !== "admin" &&
+          (!prior?.claims.length ||
+            prior.claims.some((claim) => claim.supportedCount < claim.requiredCount))
+        ) {
+          return Response.json({ error: "Support every advertised feature with photo evidence before publishing." }, { status: 422 });
+        }
         const ref = firestore.collection(collections.listings).doc();
         const normalized = sourceText.toLowerCase();
         const moveIn = String(payload.moveIn ?? "Flexible").trim().slice(0, 80) || "Flexible";
@@ -469,8 +490,6 @@ export async function POST(request: Request) {
           updated_at: now,
         };
         await ref.set(listing);
-        const draftId = String(payload.draftId ?? "");
-        const prior = draftId ? await evidenceReview("draft", draftId) : null;
         const review = await analyzeListingEvidence({
           sourceText,
           facts: { privateBath: Boolean(payload.privateBath), privateBalcony: Boolean(payload.privateBalcony), furnished: normalized.includes("furnished") },

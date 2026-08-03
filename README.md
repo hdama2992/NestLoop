@@ -72,6 +72,11 @@ Production Firebase configuration is described in `.dev.vars.example` and
 maintenance endpoint when those providers are enabled; never commit a
 service-account key.
 
+Web Push obtains a Firebase Cloud Messaging token after the user grants browser
+permission and registers it through the NestLoop API. A project Web Push VAPID
+public key can be supplied as `NEXT_PUBLIC_FIREBASE_VAPID_KEY`; Firebase's
+default key is used when it is omitted.
+
 The isolated production Firebase project is `nestloop-v1-hdama`. Its Firestore
 database is in `asia-south1` (Mumbai), with delete protection, rules and indexes
 enabled. The registered web-app configuration is stored only in the ignored
@@ -87,7 +92,11 @@ npm run build
 npm run lint
 npm test
 NESTLOOP_E2E_BASE_URL=http://localhost:4173 npm run test:e2e
+npm run test:maestro
 ```
+
+The Maestro suite runs seeker search, poster validation and returning-poster
+restoration at 320×568, 375×667, 390×844, 430×932, 768×1024 and 1440×900.
 
 The protected `/api/internal/maintenance` endpoint handles listing freshness
 and orphaned-upload cleanup. Invoke it hourly with Cloud Scheduler using

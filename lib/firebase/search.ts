@@ -28,7 +28,14 @@ function matches(listing: Record<string, unknown>, criterion: string, commute?: 
   const distance = criterion.match(/([\d.]+)\s*km/i);
   if (distance && commute) return commute.distanceKm <= Number(distance[1]);
   if (value.startsWith("near ") && commute) return commute.distanceKm <= 6;
-  return true;
+  const normalizedCriterion = value
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const normalizedText = text
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ");
+  return normalizedCriterion.length >= 3 && normalizedText.includes(normalizedCriterion);
 }
 
 export async function searchListings(input: SearchRequest) {

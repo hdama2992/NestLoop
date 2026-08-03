@@ -1,0 +1,37 @@
+url: http://localhost:4173
+name: Returning poster restoration
+tags:
+  - account
+  - smoke
+---
+- launchApp
+- scrollUntilVisible:
+    element: "Post a room"
+    direction: DOWN
+- tapOn: "Post a room"
+- tapOn:
+    id: "screen-back-button"
+- scrollUntilVisible:
+    element: "I already have an account"
+    direction: DOWN
+- tapOn: "I already have an account"
+- assertVisible: "Save your progress"
+- scrollUntilVisible:
+    element: "+91"
+    direction: DOWN
+- assertVisible: "+91"
+- scrollUntilVisible:
+    element: "We use your contact details for account access only"
+    direction: DOWN
+- assertVisible: "We use your contact details for account access only"
+- scrollUntilVisible:
+    element: "Send code"
+    direction: UP
+- tapOn: "Send code"
+- assertVisible: "Verify and continue"
+- tapOn: "Verify and continue"
+- assertVisible: "Your listings"
+- scrollUntilVisible:
+    element: "No vacancy published yet"
+    direction: DOWN
+- assertVisible: "No vacancy published yet"

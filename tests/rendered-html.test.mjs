@@ -222,3 +222,29 @@ test("keeps search, listing, conversation, and settings states truthful", async 
   assert.doesNotMatch(app, /Demo session/);
   assert.match(api, /reconfirmed_at/);
 });
+
+test("keeps the reproduced V1 functional defects fixed", async () => {
+  const app = await source("app/NestLoopApp.tsx");
+  const api = await source("app/api/v1/route.ts");
+  const search = await source("lib/firebase/search.ts");
+  const ai = await source("lib/nestloop-ai.ts");
+  const firebaseClient = await source("lib/firebase/client.ts");
+  const serviceWorker = await source("public/sw.js");
+
+  assert.match(search, /normalizedText\.includes\(normalizedCriterion\)/);
+  assert.doesNotMatch(ai, /"bed", "wardrobe", "desk", "private_room"/);
+  assert.match(app, /extractPosterBasics/);
+  assert.match(app, /hasCompleteClaimEvidence/);
+  assert.match(api, /Support every advertised feature with photo evidence/);
+  assert.match(app, /visit\?\.status === "proposed"/);
+  assert.match(app, /Propose a visit/);
+  assert.match(app, /LAST_JOURNEY_KEY/);
+  assert.match(app, /lastJourney === "poster" \? "dashboard" : "results"/);
+  assert.match(app, /function navigateFromPoster/);
+  assert.match(app, /next === "results" \|\| next === "saved"[\s\S]*setJourney\("seeker"\)/);
+  assert.match(app, /rent \+ costs not provided/);
+  assert.doesNotMatch(app, /People can browse without creating an account/);
+  assert.match(firebaseClient, /getToken/);
+  assert.match(app, /action: "device\.register"/);
+  assert.match(serviceWorker, /addEventListener\("push"/);
+});
