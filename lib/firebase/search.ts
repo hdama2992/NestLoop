@@ -1,7 +1,7 @@
 import { firestore } from "@/lib/firebase/admin";
 import { calculateCommute, type CommuteResult } from "@/lib/commute";
 import { collections, dataWithId, parseJson } from "@/lib/firebase/pilot";
-import type { TimeBand, TravelMode } from "@/lib/nestloop-ai";
+import type { TimeBand, TravelMode } from "@/lib/nestly-ai";
 
 type SearchRequest = {
   mustHaves: string[];

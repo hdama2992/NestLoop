@@ -1,4 +1,4 @@
-import type { TimeBand, TravelMode } from "@/lib/nestloop-ai";
+import type { TimeBand, TravelMode } from "@/lib/nestly-ai";
 
 export type Coordinates = { latitude: number; longitude: number };
 

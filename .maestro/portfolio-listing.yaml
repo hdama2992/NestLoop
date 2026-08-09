@@ -1,0 +1,19 @@
+url: http://localhost:4173/?listing=${LISTING_ID}
+name: Nestly listing portfolio captures
+tags:
+  - portfolio
+  - listing
+---
+- launchApp
+- assertVisible: "Private room with a balcony in Bellandur"
+- takeScreenshot: "artifacts/portfolio/Nestly/05-listing-overview"
+- scrollUntilVisible:
+    element: "TOTAL MONTHLY COST"
+    direction: DOWN
+- takeScreenshot: "artifacts/portfolio/Nestly/06-monthly-cost-breakdown"
+- scrollUntilVisible:
+    element: "Household"
+    direction: UP
+- tapOn: "Household"
+- assertVisible: "CURRENT HOUSEHOLD"
+- takeScreenshot: "artifacts/portfolio/Nestly/07-household-and-costs"

@@ -335,14 +335,14 @@ export async function interpretSearch(
     };
   } catch (error) {
     console.error(
-      "NestLoop OpenAI search extraction failed:",
+      "Nestly OpenAI search extraction failed:",
       error instanceof Error ? error.message : "Unknown OpenAI error",
     );
     return {
       ...fallback,
       warnings: unique([
         ...fallback.warnings,
-        "AI extraction was unavailable, so NestLoop used its local parser.",
+        "AI extraction was unavailable, so Nestly used its local parser.",
       ]),
     };
   }

@@ -282,7 +282,12 @@ p { line-height: 1.55; }
 .match-location-row { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
 .match-location-row .micro-label { color: #52635a; font-size: 9px; font-weight: 900; letter-spacing: .055em; }
 .new-listing-badge { flex: none; padding: 4px 6px; color: #fff; background: var(--coral); border-radius: 999px; font-size: 7px; font-weight: 900; text-transform: uppercase; letter-spacing: .05em; }
-.match-copy h3 { margin: 6px 0 9px; color: var(--forest); font-size: 18px; line-height: 1.12; }
+.match-title {
+  display: block; margin: 6px 0 9px; padding: 0; border: 0;
+  color: var(--forest); background: transparent; cursor: pointer;
+  font: 500 18px/1.12 Georgia, "Times New Roman", serif;
+  letter-spacing: -.035em; text-align: left;
+}
 .match-copy p { margin: 0; color: #65716a; font-size: 9px; }
 .match-copy p strong { color: var(--forest); font-size: 15px; }
 .match-tags { display: flex; gap: 5px; margin-top: 9px; }
@@ -678,7 +683,7 @@ p { line-height: 1.55; }
 
 @media (min-width: 900px) {
   .prototype-stage::before {
-    content: "NestLoop · Emerald Sanctuary";
+    content: "Nestly · Emerald Sanctuary";
     position: fixed; left: 32px; top: 30px; color: #53625a;
     font: 500 18px Georgia, serif;
   }

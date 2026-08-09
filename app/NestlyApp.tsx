@@ -46,7 +46,7 @@ import type {
   SearchInterpretation,
   TimeBand,
   TravelMode,
-} from "@/lib/nestloop-ai";
+} from "@/lib/nestly-ai";
 import { registerWebPushToken } from "@/lib/firebase/client";
 
 type Screen =
@@ -286,7 +286,7 @@ async function apiAction<T>(payload: Record<string, unknown>): Promise<T> {
   });
   const result = (await response.json()) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(result.error ?? "NestLoop could not complete that action.");
+    throw new Error(result.error ?? "Nestly could not complete that action.");
   }
   return result;
 }
@@ -297,7 +297,7 @@ async function apiBootstrap(actorId: string): Promise<BootstrapData> {
   });
   const result = (await response.json()) as BootstrapData & { error?: string };
   if (!response.ok) {
-    throw new Error(result.error ?? "NestLoop data could not be loaded.");
+    throw new Error(result.error ?? "Nestly data could not be loaded.");
   }
   return result;
 }
@@ -308,7 +308,7 @@ async function apiActivity(actorId: string, since: number): Promise<ActivityData
     { cache: "no-store" },
   );
   const result = (await response.json()) as ActivityData & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? "NestLoop activity could not be loaded.");
+  if (!response.ok) throw new Error(result.error ?? "Nestly activity could not be loaded.");
   return result;
 }
 
@@ -407,7 +407,7 @@ function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <div className={cx("brand-lockup", dark && "brand-lockup-dark")}>
       <span className="brand-seal">n</span>
-      <strong>NestLoop</strong>
+      <strong>Nestly</strong>
     </div>
   );
 }
@@ -594,7 +594,11 @@ function WelcomeScreen({
       </div>
       <div className="welcome-actions">
         <span className="section-kicker">What would you like to do?</span>
-        <button className="job-card job-card-light" onClick={() => startJourney("seeker")}>
+        <button
+          aria-label="Start finding a room"
+          className="job-card job-card-light"
+          onClick={() => startJourney("seeker")}
+        >
           <span className="job-icon">
             <MagnifyingGlass size={27} weight="duotone" />
           </span>
@@ -604,7 +608,11 @@ function WelcomeScreen({
           </span>
           <ArrowRight size={20} />
         </button>
-        <button className="job-card" onClick={() => startJourney("poster")}>
+        <button
+          aria-label="Start posting a room"
+          className="job-card"
+          onClick={() => startJourney("poster")}
+        >
           <span className="job-icon">
             <House size={27} weight="duotone" />
           </span>
@@ -695,7 +703,7 @@ function SearchScreen({
         <div className="sparkle-orb">
           <Sparkle size={30} weight="fill" />
         </div>
-        <h1>Tell NestLoop what you’re looking for</h1>
+        <h1>Tell Nestly what you’re looking for</h1>
         <p>Write it naturally. You can edit everything we understand.</p>
         <label className="prompt-card">
           <textarea
@@ -1103,7 +1111,7 @@ function ResultsScreen({
             </label>
           </div>
           <small className="commute-privacy-copy">
-            NestLoop uses an approximate destination, never your exact workplace address.
+            Nestly uses an approximate destination, never your exact workplace address.
           </small>
         </section>
         <div className="results-heading">
@@ -1128,13 +1136,14 @@ function ResultsScreen({
             <Notice
               icon={<MagnifyingGlass size={18} />}
               title={candidateListings.length ? "No exact matches with every active filter" : "No live rooms yet"}
-              body={candidateListings.length ? "Turn off one must-have or save the search for new vacancies." : "Save your search and NestLoop will notify you when a household publishes a room."}
+              body={candidateListings.length ? "Turn off one must-have or save the search for new vacancies." : "Save your search and Nestly will notify you when a household publishes a room."}
               tone="ivory"
             />
           )}
           {visibleListings.map(({ listing: match, commute, explanation }, index) => (
             <article className="match-card" key={match.id}>
               <button
+                aria-label={`View ${match.title}`}
                 className="match-image"
                 onClick={() => openListing(match.id, commute, match.fit)}
               >
@@ -1146,7 +1155,12 @@ function ResultsScreen({
                   <span className="micro-label">{match.area}</span>
                   {match.sourceText?.trim() && <span className="new-listing-badge">New</span>}
                 </div>
-                <h3>{match.title}</h3>
+                <button
+                  className="match-title"
+                  onClick={() => openListing(match.id, commute, match.fit)}
+                >
+                  {match.title}
+                </button>
                 <p>
                   <strong>{monthlyPriceSummary(match)}</strong>
                 </p>
@@ -1487,7 +1501,7 @@ function ListingScreen({
                 </article>
               );
             })}
-            <small className="extras-disclaimer">NestLoop only helps both people coordinate. Payment and item inspection happen directly during handover.</small>
+            <small className="extras-disclaimer">Nestly only helps both people coordinate. Payment and item inspection happen directly during handover.</small>
           </section>
         )}
       </main>
@@ -1680,7 +1694,7 @@ function ProfileSetupScreen({
   }
   return (
     <div className="screen ivory-screen">
-      <ScreenHeader onBack={() => go(hasCompleteProfile(profile) ? "interest" : "auth")} title="NestLoop" action={<Avatar />} />
+      <ScreenHeader onBack={() => go(hasCompleteProfile(profile) ? "interest" : "auth")} title="Nestly" action={<Avatar />} />
       <main className="form-page">
         <h1>Complete your profile</h1>
         <p>These details can be reused whenever you send interest.</p>
@@ -1726,7 +1740,7 @@ function InboxScreen({
         const latest = threadMessages.at(-1);
         return {
           id: interest.id,
-          name: interest.listing_title ?? interest.seeker_name ?? "NestLoop household",
+          name: interest.listing_title ?? interest.seeker_name ?? "Nestly household",
           text: latest?.body ?? interest.message,
           time: latest ? new Date(latest.created_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "New",
           state: interest.status.replaceAll("_", " "),
@@ -1943,7 +1957,7 @@ function ChatScreen({
         <Notice
           icon={<ShieldCheck size={18} />}
           title="Meet in a shared space first"
-          body="Keep communication in NestLoop until you feel comfortable."
+          body="Keep communication in Nestly until you feel comfortable."
           tone="ivory"
         />
       </main>
@@ -2002,7 +2016,7 @@ function PostScreen({
       <main className="post-page">
         <span className="section-kicker">Create vacancy</span>
         <h1>Start with the post you already wrote</h1>
-        <p>NestLoop will organize it into room, home, household, costs and move-in details.</p>
+        <p>Nestly will organize it into room, home, household, costs and move-in details.</p>
         <textarea
           value={post}
           onChange={(e) => setPost(e.target.value)}
@@ -2037,7 +2051,7 @@ function PostScreen({
         <Notice
           icon={photos.length >= 2 ? <Lock size={18} /> : <Camera size={18} />}
           title={photos.length >= 2 ? "Photos ready" : "Add at least 2 real photos"}
-          body={photos.length >= 2 ? "Exact addresses stay private; only the approximate locality appears publicly." : "Use current photos of the available room. NestLoop will never substitute demo photos in your listing."}
+          body={photos.length >= 2 ? "Exact addresses stay private; only the approximate locality appears publicly." : "Use current photos of the available room. Nestly will never substitute demo photos in your listing."}
           tone={photos.length >= 2 ? "moss" : "ivory"}
         />
         <Button disabled={photos.length < 2 || post.trim().length < 20} onClick={continueToBasics}>Continue</Button>
@@ -2445,10 +2459,11 @@ function DraftScreen({
 
 function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: ListingData }) {
   const [copied, setCopied] = useState(false);
+  const sharePath = `/?listing=${encodeURIComponent(listing.id)}`;
   const shareUrl =
     typeof window === "undefined"
-      ? `https://nestloop.in/listing/${listing.id}`
-      : `${window.location.origin}/?listing=${encodeURIComponent(listing.id)}`;
+      ? sharePath
+      : `${window.location.origin}${sharePath}`;
   async function copyLink() {
     await navigator.clipboard.writeText(shareUrl);
     setCopied(true);
@@ -2474,7 +2489,7 @@ function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: Li
     if (!imageUrl) return;
     const link = document.createElement("a");
     link.href = imageUrl;
-    link.download = `nestloop-${listing.locality.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-room.png`;
+    link.download = `nestly-${listing.locality.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-room.png`;
     link.click();
   }
   return (
@@ -2497,7 +2512,7 @@ function LiveScreen({ go, listing }: { go: (screen: Screen) => void; listing: Li
         </div>
         <article className="share-preview">
           <ListingVisual listing={listing} width={86} height={80} alt="" />
-          <div><strong>{listing.title}</strong><small>{listing.room} · {listing.bath}</small><span>View on NestLoop</span></div>
+          <div><strong>{listing.title}</strong><small>{listing.room} · {listing.bath}</small><span>View on Nestly</span></div>
         </article>
         <Button onClick={() => go("dashboard")}>View poster dashboard</Button>
       </main>
@@ -2869,7 +2884,7 @@ function ProfileScreen({
           token: push.token,
         });
         setDeviceAlertState("granted");
-        await registration.showNotification("NestLoop alerts enabled", {
+        await registration.showNotification("Nestly alerts enabled", {
           body: "New messages, visits and listing reminders can now appear on this device.",
           icon: "/icon-192.png",
           tag: "nestloop-alerts-enabled",
@@ -3016,7 +3031,7 @@ function ProfileScreen({
               <>
                 <section className="about-card">
                   <h2>Pilot terms</h2>
-                  <p>NestLoop is for adults arranging rooms in occupied homes. Payments, deposits, and identity checks happen outside the pilot.</p>
+                  <p>Nestly is for adults arranging rooms in occupied homes. Payments, deposits, and identity checks happen outside the pilot.</p>
                 </section>
                 <section className="about-card">
                   <h2>Privacy</h2>
@@ -3077,9 +3092,9 @@ function ReportScreen({
   ];
   return (
     <div className="screen ivory-screen">
-      <ScreenHeader onBack={() => go("chat")} title="Report to NestLoop" action={false} />
+      <ScreenHeader onBack={() => go("chat")} title="Report to Nestly" action={false} />
       <main className="report-page">
-        <Notice icon={<ShieldCheck size={18} />} title="Private report" body="NestLoop will attach this report to the current conversation for review." tone="ivory" />
+        <Notice icon={<ShieldCheck size={18} />} title="Private report" body="Nestly will attach this report to the current conversation for review." tone="ivory" />
         <h1>Report or block</h1>
         <p>Tell us what happened. The other person will not see your report.</p>
         <div className="reason-list">
@@ -3145,7 +3160,7 @@ function AdminScreen({
   if (!report) {
     return (
       <div className="screen admin-screen">
-        <ScreenHeader onBack={() => go("welcome")} title="NestLoop operations" />
+        <ScreenHeader onBack={() => go("welcome")} title="Nestly operations" />
         <main className="admin-page">
           <span className="section-kicker">Moderation queue</span>
           <h1>No open reports</h1>
@@ -3161,7 +3176,7 @@ function AdminScreen({
   }
   return (
     <div className="screen admin-screen">
-      <ScreenHeader onBack={() => go("welcome")} title="NestLoop operations" action={<span className="case-status">{resolved ? "Resolved" : "Open"}</span>} />
+      <ScreenHeader onBack={() => go("welcome")} title="Nestly operations" action={<span className="case-status">{resolved ? "Resolved" : "Open"}</span>} />
       <main className="admin-page">
         <span className="section-kicker">Moderation queue</span>
         <h1>Case #{report.id.slice(0, 8).toUpperCase()}</h1>
@@ -3215,7 +3230,7 @@ function AdminScreen({
   );
 }
 
-export function NestLoopApp() {
+export function NestlyApp() {
   const [screen, setScreen] = useState<Screen>("welcome");
   const [journey, setJourney] = useState<Journey>("seeker");
   const [prompt, setPrompt] = useState(searchPrompt);
@@ -3245,6 +3260,7 @@ export function NestLoopApp() {
   const [listingDraft, setListingDraft] = useState<ListingDraft | null>(null);
   const notificationBaseline = useRef<{ actorId: string; ids: Set<string> } | null>(null);
   const activityCursor = useRef<Record<string, number>>({});
+  const listingDeepLinkHandled = useRef(false);
   const actorId =
     journey === "poster"
       ? "demo-poster"
@@ -3308,7 +3324,7 @@ export function NestLoopApp() {
       if (result.saved.length) setSaved(result.saved.includes(selectedListingId));
     } catch (error) {
       if (!quiet) {
-        notify(error instanceof Error ? error.message : "Could not refresh NestLoop.");
+        notify(error instanceof Error ? error.message : "Could not refresh Nestly.");
       }
     } finally {
       if (!quiet) setDataLoading(false);
@@ -3406,6 +3422,25 @@ export function NestLoopApp() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!data || listingDeepLinkHandled.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "operations") return;
+    const listingId = params.get("listing")?.trim();
+    if (!listingId) return;
+
+    listingDeepLinkHandled.current = true;
+    const timer = window.setTimeout(() => {
+      setJourney("seeker");
+      setSelectedListingId(listingId);
+      setSelectedCommute(undefined);
+      setSelectedFit(undefined);
+      setScreen("listing");
+      window.scrollTo({ top: 0 });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [data]);
 
   async function parseSearch() {
     try {

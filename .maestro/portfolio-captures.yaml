@@ -1,0 +1,24 @@
+url: http://localhost:4173
+name: Nestly portfolio captures
+tags:
+  - portfolio
+---
+- launchApp
+- takeScreenshot: "artifacts/portfolio/Nestly/01-welcome"
+- scrollUntilVisible:
+    element:
+      id: "Start finding a room"
+    direction: DOWN
+- tapOn:
+    id: "Start finding a room"
+- assertVisible: "Tell Nestly what you’re looking for"
+- takeScreenshot: "artifacts/portfolio/Nestly/02-ai-assisted-search"
+- tapOn: "For example: I need a furnished private room under ₹22,000 near Ecoworld, preferably with good sunlight."
+- inputText: "Furnished private room in Bellandur under 22000 near Ecoworld with attached bathroom, balcony and quiet weekdays"
+- takeScreenshot: "artifacts/portfolio/Nestly/03-natural-language-requirements"
+- scrollUntilVisible:
+    element: "Understand my search"
+    direction: DOWN
+- tapOn: "Understand my search"
+- assertVisible: "Here’s what I understood"
+- takeScreenshot: "artifacts/portfolio/Nestly/04-editable-search-understanding"

@@ -1,0 +1,27 @@
+url: http://localhost:4173
+name: Nestly poster dashboard portfolio capture
+tags:
+  - portfolio
+  - dashboard
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: "Start posting a room"
+    direction: DOWN
+- tapOn:
+    id: "Start posting a room"
+- tapOn:
+    id: "screen-back-button"
+- scrollUntilVisible:
+    element: "I already have an account"
+    direction: DOWN
+- tapOn: "I already have an account"
+- scrollUntilVisible:
+    element: "Send code"
+    direction: DOWN
+- tapOn: "Send code"
+- tapOn: "Verify and continue"
+- assertVisible: "Your vacancy"
+- assertVisible: "Private room with a balcony in Bellandur"
+- takeScreenshot: "artifacts/portfolio/Nestly/12-poster-dashboard"

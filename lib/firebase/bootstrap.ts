@@ -7,7 +7,7 @@ import {
   parseJson,
   queryInChunks,
 } from "@/lib/firebase/pilot";
-import type { EvidenceReview } from "@/lib/nestloop-ai";
+import type { EvidenceReview } from "@/lib/nestly-ai";
 
 const DAY = 24 * 60 * 60 * 1000;
 

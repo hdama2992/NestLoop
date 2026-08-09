@@ -1,6 +1,6 @@
-# NestLoop
+# Nestly
 
-NestLoop is an installable responsive web app for finding rooms in occupied
+Nestly is an installable responsive web app for finding rooms in occupied
 homes and helping existing households fill genuine vacancies. The V1 pilot
 focuses on Bengaluru’s Bellandur–Ecoworld corridor.
 
@@ -36,7 +36,7 @@ application runtime.
 - Incremental message/notification polling plus FCM delivery hooks
 - Listing freshness, reports, blocks and founder moderation
 
-OpenAI remains optional for local development. Without a key, NestLoop uses
+OpenAI remains optional for local development. Without a key, Nestly uses
 deterministic extraction and manual evidence confirmation.
 
 ## Run locally
@@ -50,7 +50,7 @@ npm run dev
 
 This starts:
 
-- NestLoop: `http://localhost:4173`
+- Nestly: `http://localhost:4173`
 - Firestore emulator: `127.0.0.1:8080`
 - Storage emulator: `127.0.0.1:9199`
 - Firebase Emulator UI: `http://localhost:4000`
@@ -73,7 +73,7 @@ maintenance endpoint when those providers are enabled; never commit a
 service-account key.
 
 Web Push obtains a Firebase Cloud Messaging token after the user grants browser
-permission and registers it through the NestLoop API. A project Web Push VAPID
+permission and registers it through the Nestly API. A project Web Push VAPID
 public key can be supplied as `NEXT_PUBLIC_FIREBASE_VAPID_KEY`; Firebase's
 default key is used when it is omitted.
 

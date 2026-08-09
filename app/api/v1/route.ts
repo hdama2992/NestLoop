@@ -25,7 +25,7 @@ import {
   type EvidenceReview,
   type TimeBand,
   type TravelMode,
-} from "@/lib/nestloop-ai";
+} from "@/lib/nestly-ai";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -133,7 +133,7 @@ export async function GET(request: Request) {
   } catch (error) {
     if (error instanceof Response) return error;
     console.error("Firebase bootstrap failed", error);
-    return Response.json({ error: "Unable to load NestLoop data." }, { status: 500 });
+    return Response.json({ error: "Unable to load Nestly data." }, { status: 500 });
   }
 }
 

@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NestLoop",
-    short_name: "NestLoop",
+    name: "Nestly",
+    short_name: "Nestly",
     description:
       "Find compatible rooms inside real, occupied homes and fill household vacancies.",
     start_url: "/",

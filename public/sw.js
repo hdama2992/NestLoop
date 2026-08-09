@@ -1,4 +1,4 @@
-const CACHE_NAME = "nestloop-shell-v1";
+const CACHE_NAME = "nestly-shell-v1";
 const APP_SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -39,10 +39,10 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { notification: { title: "NestLoop", body: event.data.text() } };
+    payload = { notification: { title: "Nestly", body: event.data.text() } };
   }
   const notification = payload.notification || {};
-  const title = notification.title || payload.data?.title || "NestLoop";
+  const title = notification.title || payload.data?.title || "Nestly";
   const body = notification.body || payload.data?.body || "You have a new update.";
   const url = payload.fcmOptions?.link || payload.data?.url || "/";
   event.waitUntil(

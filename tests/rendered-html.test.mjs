@@ -9,7 +9,7 @@ async function source(path) {
 }
 
 test("ships the agreed occupied-home MVP flows", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
 
   assert.match(app, /Find a room/);
   assert.match(app, /Post a vacancy/);
@@ -26,7 +26,7 @@ test("ships the agreed occupied-home MVP flows", async () => {
 });
 
 test("uses room-marketplace language instead of job language", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const firebase = await source("lib/firebase/pilot.ts");
   const api = await source("app/api/v1/route.ts");
 
@@ -43,14 +43,14 @@ test("includes installable app metadata", async () => {
   const serviceWorker = await source("public/sw.js");
 
   assert.match(manifest, /display: "standalone"/);
-  assert.match(manifest, /short_name: "NestLoop"/);
+  assert.match(manifest, /short_name: "Nestly"/);
   assert.match(manifest, /icon-192\.png/);
   assert.match(manifest, /icon-512\.png/);
-  assert.match(serviceWorker, /nestloop-shell-v1/);
+  assert.match(serviceWorker, /nestly-shell-v1/);
 });
 
 test("keeps the seeker, poster, and operations journeys separate", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
 
   assert.match(app, /beginInterest/);
   assert.match(app, /hasCompleteProfile/);
@@ -102,7 +102,7 @@ test("implements the pilot backend contracts", async () => {
 });
 
 test("connects the remaining deck controls to real pilot behavior", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const api = await source("app/api/v1/route.ts");
   const media = await source("app/api/media/route.ts");
   const firebase = await source("lib/firebase/pilot.ts");
@@ -145,7 +145,7 @@ test("connects the remaining deck controls to real pilot behavior", async () => 
 });
 
 test("retains the explicitly excluded demo authentication flow", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const api = await source("app/api/v1/route.ts");
 
   assert.match(api, /auth\.request-code/);
@@ -155,7 +155,7 @@ test("retains the explicitly excluded demo authentication flow", async () => {
 });
 
 test("implements provider-backed AI, routing, and evidence fallbacks", async () => {
-  const ai = await source("lib/nestloop-ai.ts");
+  const ai = await source("lib/nestly-ai.ts");
   const commute = await source("lib/commute.ts");
   const firebase = await source("lib/firebase/pilot.ts");
 
@@ -174,7 +174,7 @@ test("implements provider-backed AI, routing, and evidence fallbacks", async () 
 });
 
 test("includes non-AI pilot operations and safeguards", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const api = await source("app/api/v1/route.ts");
   const maintenance = await source("lib/firebase/maintenance.ts");
   const messaging = await source("lib/firebase/messaging.ts");
@@ -191,7 +191,7 @@ test("includes non-AI pilot operations and safeguards", async () => {
 });
 
 test("uses the published listing and a compact profile-first interest flow", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
 
   assert.match(app, /publishedListingId = result\.id/);
   assert.match(app, /setSelectedListingId\(publishedListingId\)/);
@@ -205,7 +205,7 @@ test("uses the published listing and a compact profile-first interest flow", asy
 });
 
 test("keeps search, listing, conversation, and settings states truthful", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const api = await source("app/api/v1/route.ts");
 
   assert.doesNotMatch(app, /Local extraction is active/);
@@ -224,10 +224,10 @@ test("keeps search, listing, conversation, and settings states truthful", async 
 });
 
 test("keeps the reproduced V1 functional defects fixed", async () => {
-  const app = await source("app/NestLoopApp.tsx");
+  const app = await source("app/NestlyApp.tsx");
   const api = await source("app/api/v1/route.ts");
   const search = await source("lib/firebase/search.ts");
-  const ai = await source("lib/nestloop-ai.ts");
+  const ai = await source("lib/nestly-ai.ts");
   const firebaseClient = await source("lib/firebase/client.ts");
   const serviceWorker = await source("public/sw.js");
 
@@ -243,6 +243,10 @@ test("keeps the reproduced V1 functional defects fixed", async () => {
   assert.match(app, /function navigateFromPoster/);
   assert.match(app, /next === "results" \|\| next === "saved"[\s\S]*setJourney\("seeker"\)/);
   assert.match(app, /rent \+ costs not provided/);
+  assert.match(app, /params\.get\("listing"\)/);
+  assert.match(app, /setSelectedListingId\(listingId\)/);
+  assert.match(app, /`\/\?listing=\$\{encodeURIComponent\(listing\.id\)\}`/);
+  assert.match(app, /window\.location\.origin/);
   assert.doesNotMatch(app, /People can browse without creating an account/);
   assert.match(firebaseClient, /getToken/);
   assert.match(app, /action: "device\.register"/);

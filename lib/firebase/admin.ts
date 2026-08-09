@@ -31,7 +31,13 @@ export const firebaseAdminApp =
   });
 
 export const firestore = getFirestore(firebaseAdminApp);
-firestore.settings({ ignoreUndefinedProperties: true });
+const firebaseRuntime = globalThis as typeof globalThis & {
+  __nestlyFirestoreSettingsApplied?: boolean;
+};
+if (!firebaseRuntime.__nestlyFirestoreSettingsApplied) {
+  firestore.settings({ ignoreUndefinedProperties: true });
+  firebaseRuntime.__nestlyFirestoreSettingsApplied = true;
+}
 
 export const firebaseAuth = getAuth(firebaseAdminApp);
 export const firebaseStorage = getStorage(firebaseAdminApp);

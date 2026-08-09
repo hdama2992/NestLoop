@@ -14,8 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: origin,
     title: {
-      default: "NestLoop — Rooms inside real, running homes",
-      template: "%s · NestLoop",
+      default: "Nestly — Rooms inside real, running homes",
+      template: "%s · Nestly",
     },
     description:
       "Find compatible rooms inside occupied homes around Bengaluru’s Outer Ring Road.",
@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     },
     openGraph: {
-      title: "NestLoop — Rooms inside real, running homes",
+      title: "Nestly — Rooms inside real, running homes",
       description:
         "Smart room search and a cleaner way to fill vacancies in occupied homes.",
       type: "website",
@@ -36,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: {
       card: "summary_large_image",
-      title: "NestLoop",
+      title: "Nestly",
       description: "Find the room. Understand the home. Meet your next loop.",
       images: [socialImage],
     },
