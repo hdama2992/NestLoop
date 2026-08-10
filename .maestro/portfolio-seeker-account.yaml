@@ -1,0 +1,37 @@
+url: http://localhost:4173
+name: Nestly seeker account portfolio captures
+tags:
+  - portfolio
+  - seeker
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: "Start finding a room"
+    direction: DOWN
+- tapOn:
+    id: "Start finding a room"
+- tapOn: "For example: I need a furnished private room under ₹22,000 near Ecoworld, preferably with good sunlight."
+- inputText: "Private furnished room in Bellandur near Ecoworld under 22000"
+- scrollUntilVisible:
+    element: "Understand my search"
+    direction: DOWN
+- tapOn: "Understand my search"
+- extendedWaitUntil:
+    visible: "Here’s what I understood"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Inbox"
+    direction: DOWN
+- tapOn: "Inbox"
+- assertVisible: "Conversations"
+- takeScreenshot: "artifacts/portfolio/Nestly/08-conversations"
+- scrollUntilVisible:
+    element: "Profile"
+    direction: DOWN
+- tapOn: "Profile"
+- assertVisible: "Profile & settings"
+- scrollUntilVisible:
+    element: "Settings"
+    direction: DOWN
+- takeScreenshot: "artifacts/portfolio/Nestly/09-profile-and-settings"

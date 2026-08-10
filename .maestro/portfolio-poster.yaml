@@ -1,0 +1,22 @@
+url: http://localhost:4173
+name: Nestly poster portfolio captures
+tags:
+  - portfolio
+  - poster
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      id: "Start posting a room"
+    direction: DOWN
+- tapOn:
+    id: "Start posting a room"
+- assertVisible: "Start with the post you already wrote"
+- takeScreenshot: "artifacts/portfolio/Nestly/10-poster-ai-entry"
+- tapOn: "Paste or write the real vacancy details: rent, monthly costs, move-in date, room features and household preferences."
+- inputText: "Private furnished room in Bellandur from 20 Aug for 19500 plus utilities with attached bathroom and balcony."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Add at least 2 real photos"
+    direction: DOWN
+- takeScreenshot: "artifacts/portfolio/Nestly/11-photo-evidence-requirement"

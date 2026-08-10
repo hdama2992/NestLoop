@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Nestly</title>
+  <rect width="512" height="512" rx="112" fill="#184f3d"/>
+  <path
+    d="M124 361V151h62v28c19-24 47-38 84-38 72 0 117 49 117 126v94h-65v-89c0-45-20-70-59-70-45 0-73 31-73 82v77h-66Z"
+    fill="#fbfaf5"
+  />
+  <circle cx="387" cy="367" r="31" fill="#f47c5c"/>
+  <circle cx="387" cy="367" r="11" fill="#fbfaf5"/>
+</svg>

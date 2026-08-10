@@ -1,0 +1,25 @@
+url: http://localhost:4173
+name: Poster vacancy photo validation
+tags:
+  - poster
+  - validation
+---
+- launchApp
+- scrollUntilVisible:
+    element: "Post a room"
+    direction: DOWN
+- tapOn: "Post a room"
+- assertVisible: "Start with the post you already wrote"
+- scrollUntilVisible:
+    element: "Paste or write the real vacancy details: rent, monthly costs, move-in date, room features and household preferences."
+    direction: DOWN
+- tapOn: "Paste or write the real vacancy details: rent, monthly costs, move-in date, room features and household preferences."
+- inputText: "Private furnished room in Bellandur from 20 Aug for 19500 plus utilities with attached bathroom and balcony."
+- scrollUntilVisible:
+    element: "Add at least 2 real photos"
+    direction: DOWN
+- assertVisible: "Add at least 2 real photos"
+- scrollUntilVisible:
+    element: "Continue"
+    direction: DOWN
+- assertVisible: "Continue"
